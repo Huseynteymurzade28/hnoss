@@ -2693,3 +2693,109 @@ widget_modal_fades_in :: proc(t: ^testing.T) {
 		start = at(start, 200)
 	}
 }
+
+@(test)
+widget_form_checks :: proc(t: ^testing.T) {
+	testing.expect_value(t, widgets.check_required("  "), "Required")
+	testing.expect_value(t, widgets.check_required(" a "), "")
+	testing.expect_value(t, widgets.check_length("Şəki", 3, 4), "")
+	testing.expect_value(t, widgets.check_length("ab", 3), "At least 3 characters")
+	testing.expect_value(t, widgets.check_length("abcde", 0, 4), "At most 4 characters")
+	testing.expect_value(t, widgets.check_length("ab", 3, 5), "3 to 5 characters")
+	testing.expect_value(t, widgets.check_range(5, 0, 10), "")
+	testing.expect_value(t, widgets.check_range(11, 0, 10), "Between 0 and 10")
+	testing.expect_value(t, widgets.check_pattern("", `\d+`), "")
+	testing.expect_value(t, widgets.check_pattern("123", `\d+`), "")
+	testing.expect_value(t, widgets.check_pattern("12a", `\d+`), "Invalid format") // the whole value must match
+	testing.expect_value(t, widgets.check_pattern("a@b.az", `[^@ ]+@[^@ ]+\.[a-z]+`), "")
+	testing.expect(t, strings.has_prefix(widgets.check_pattern("x", `(`), "Bad pattern"))
+	city := widgets.Select_State{selected = 0}
+	testing.expect_value(t, widgets.check_selected(&city), "Choose one")
+	city.selected = 2
+	testing.expect_value(t, widgets.check_selected(&city), "")
+	testing.expect_value(t, widgets.first_error("", widgets.check(false, "no"), "later"), "no")
+	testing.expect_value(t, widgets.first_error("", ""), "")
+}
+
+@(test)
+widget_form_flow :: proc(t: ^testing.T) {
+	hs := harness(12, 4)
+	form: widgets.Form
+	defer widgets.form_destroy(&form)
+	name, mail: widgets.Input_State
+	defer widgets.input_destroy(&name)
+	defer widgets.input_destroy(&mail)
+
+	draw :: proc(ui: ^widgets.Ui, form: ^widgets.Form, name, mail: ^widgets.Input_State) -> (bad_name, bad_mail: bool) {
+		widgets.focus_order(ui, {name, mail})
+		f1, f2: widgets.Rect
+		f1, bad_name = widgets.form_field(ui, form, {0, 0, 12, 2}, name)
+		widgets.input(ui, f1, name)
+		widgets.form_check(ui, form, name, widgets.check_required(widgets.input_text(name)))
+		f2, bad_mail = widgets.form_field(ui, form, {0, 2, 12, 2}, mail)
+		widgets.input(ui, f2, mail)
+		widgets.form_check(ui, form, mail, widgets.check_pattern(widgets.input_text(mail), `.+@.+`, "No @"))
+		return
+	}
+
+	// Nothing shows before the field is left.
+	ui := frame(hs)
+	bad_name, bad_mail := draw(ui, &form, &name, &mail)
+	testing.expect(t, !bad_name && !bad_mail)
+	testing.expect_value(t, hs.mem.focus, rawptr(&name))
+
+	// Tab out of the empty name: its error shows under it.
+	ui = frame(hs, key(.Tab))
+	draw(ui, &form, &name, &mail)
+	ui = frame(hs, ..typed("x"))
+	bad_name, bad_mail = draw(ui, &form, &name, &mail)
+	testing.expect(t, bad_name && !bad_mail)
+	expect_screen(t, &hs.buf, `
+	            
+	Required    
+	x           
+	            `)
+
+	// Submitting shows every error and focuses the first invalid field.
+	ui = frame(hs)
+	draw(ui, &form, &name, &mail)
+	testing.expect(t, !widgets.form_submit(ui, &form))
+	testing.expect_value(t, hs.mem.focus, rawptr(&name))
+	// Typing fixes the name in the same frame the check sees it; the field
+	// was laid out as invalid, so another frame is asked for.
+	ui = frame(hs, ..typed("Ali"))
+	bad_name, bad_mail = draw(ui, &form, &name, &mail)
+	testing.expect(t, bad_name && bad_mail)
+	testing.expect(t, hs.mem.animating)
+	testing.expect(t, !widgets.form_submit(ui, &form))
+	testing.expect_value(t, hs.mem.focus, rawptr(&mail))
+	_, err := widgets.form_error(ui, &form)
+	testing.expect_value(t, err, "No @")
+	ui = frame(hs)
+	bad_name, bad_mail = draw(ui, &form, &name, &mail)
+	testing.expect(t, !bad_name && bad_mail)
+	expect_screen(t, &hs.buf, `
+	Ali         
+	            
+	x           
+	No @        `)
+
+	ui = frame(hs, ..typed("@y"))
+	draw(ui, &form, &name, &mail)
+	testing.expect(t, widgets.form_submit(ui, &form))
+
+	widgets.form_reset(&form)
+	testing.expect(t, !form.tried && !form.fields[0].touched)
+}
+
+@(test)
+widget_box_invalid :: proc(t: ^testing.T) {
+	hs := harness(4, 3)
+	ui := frame(hs)
+	widgets.box(ui, ui.area, "", {focused = true, invalid = true})
+	want := style.patch(widgets.DEFAULT_THEME.border_focused, widgets.DEFAULT_THEME.invalid)
+	expect_style(t, &hs.buf, want, `
+	####
+	#  #
+	####`)
+}
