@@ -111,6 +111,12 @@ input_set :: widgets.input_set
 input_destroy :: widgets.input_destroy
 text_area :: widgets.text_area
 Text_Area_Options :: widgets.Text_Area_Options
+code_view :: widgets.code_view
+code_line_count :: widgets.code_line_count
+Code_State :: widgets.Code_State
+Code_Options :: widgets.Code_Options
+Language :: widgets.Language
+CODE_SCROLL_STEP :: widgets.CODE_SCROLL_STEP
 graph :: widgets.graph
 Canvas :: widgets.Canvas
 canvas :: widgets.canvas
@@ -166,3 +172,11 @@ keymap_timeout :: proc(km: ^Keymap, wait_ms: int) -> int {
 	return widgets.keymap_timeout(km, time.tick_now(), wait_ms)
 }
 Graph_Options :: widgets.Graph_Options
+
+// The built-in languages of code_view, ready for Code_Options.language.
+LANG_ODIN       := &widgets.LANG_ODIN
+LANG_C          := &widgets.LANG_C
+LANG_GO         := &widgets.LANG_GO
+LANG_PYTHON     := &widgets.LANG_PYTHON
+LANG_JAVASCRIPT := &widgets.LANG_JAVASCRIPT
+LANG_SHELL      := &widgets.LANG_SHELL

@@ -2693,3 +2693,84 @@ widget_modal_fades_in :: proc(t: ^testing.T) {
 		start = at(start, 200)
 	}
 }
+
+@(test)
+widget_code_view :: proc(t: ^testing.T) {
+	hs := harness(24, 4)
+	src := "package main\n\n/* a\n   b */ x := 42 // hi\ns := \"if\"\n\tif x {}\n"
+	st: widgets.Code_State
+	ui := frame(hs)
+	widgets.focus(ui, &st)
+	widgets.code_view(ui, ui.area, src, &st, {language = &widgets.LANG_ODIN})
+	expect_screen(t, &hs.buf, `
+	1 package main          
+	2                       
+	3 /* a                  
+	4    b */ x := 42 // hi `)
+	th := widgets.DEFAULT_THEME
+	expect_style(t, &hs.buf, style.patch(style.patch(th.text, th.current_line), th.code_keyword), `
+	  #######               
+	                        
+	                        
+	                        `)
+	expect_style(t, &hs.buf, style.patch(th.text, th.code_comment), `
+	                        
+	                        
+	  ####                  
+	  #######         ##### `)
+	expect_style(t, &hs.buf, style.patch(th.text, th.code_number), `
+	                        
+	                        
+	                        
+	               ##       `)
+	testing.expect_value(t, widgets.code_line_count(src), 6)
+
+	// j and End move the current line and scroll; a string hides its keyword,
+	// a tab is four cells.
+	ui = frame(hs, key(.End))
+	testing.expect(t, widgets.code_view(ui, ui.area, src, &st, {language = &widgets.LANG_ODIN}))
+	testing.expect_value(t, st.line, 5)
+	expect_screen(t, &hs.buf, `
+	3 /* a                  
+	4    b */ x := 42 // hi 
+	5 s := "if"             
+	6     if x {}           `)
+	expect_style(t, &hs.buf, style.patch(th.text, th.code_string), `
+	                        
+	                        
+	       ####             
+	                        `)
+
+	// → scrolls sideways when the lines don't fit.
+	narrow := harness(12, 4)
+	narrow.mem.focus = &st
+	ui = frame(narrow, key(.Right))
+	widgets.code_view(ui, ui.area, src, &st, {language = &widgets.LANG_ODIN})
+	testing.expect_value(t, st.scroll_x, 4)
+	expect_screen(t, &narrow.buf, `
+	3           
+	4  */ x := 4
+	5  "if"     
+	6 if x {}   `)
+}
+
+@(test)
+widget_code_view_diff :: proc(t: ^testing.T) {
+	hs := harness(12, 4)
+	diff := "@@ -1 +1 @@\n-old\n+new\n same"
+	st: widgets.Code_State
+	st.line = 3
+	ui := frame(hs)
+	widgets.code_view(ui, ui.area, diff, &st, {diff = true, no_line_numbers = true})
+	th := widgets.DEFAULT_THEME
+	expect_style(t, &hs.buf, style.patch(th.text, th.diff_remove), `
+	            
+	####        
+	            
+	            `)
+	expect_style(t, &hs.buf, style.patch(th.text, th.diff_add), `
+	            
+	            
+	####        
+	            `)
+}
