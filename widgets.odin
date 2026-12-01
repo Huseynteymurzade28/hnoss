@@ -134,6 +134,17 @@ Number_State :: widgets.Number_State
 Number_Options :: widgets.Number_Options
 Select_State :: widgets.Select_State
 Select_Options :: widgets.Select_Options
+palette :: widgets.palette
+palette_open :: widgets.palette_open
+palette_destroy :: widgets.palette_destroy
+Palette_State :: widgets.Palette_State
+Palette_Options :: widgets.Palette_Options
+fuzzy_score :: widgets.fuzzy_score
+FUZZY_MATCH :: widgets.FUZZY_MATCH
+FUZZY_START :: widgets.FUZZY_START
+FUZZY_WORD_START :: widgets.FUZZY_WORD_START
+FUZZY_CONSECUTIVE :: widgets.FUZZY_CONSECUTIVE
+FUZZY_GAP :: widgets.FUZZY_GAP
 Button_State :: widgets.Button_State
 modal :: widgets.modal
 tooltip :: widgets.tooltip
