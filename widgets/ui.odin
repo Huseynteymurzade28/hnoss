@@ -69,6 +69,8 @@ Memory :: struct {
 	tooltip: Tooltip_State, // the tooltip waiting to open or showing (see `tooltip`)
 	images:  Images, // in the terminal (see `image`)
 	animating: bool, // something drawn last frame is still moving (see `tween`)
+	clipboard: [dynamic]u8, // what was copied last (see copy_to_clipboard)
+	copied:    bool,        // ...this frame: the Terminal sends it with OSC 52
 }
 
 // A modal darkening what is behind it.

@@ -360,24 +360,32 @@ hnoss.canvas_draw(ui, &amp;c)</code></pre>
 <tr><th>Keys</th><th></th></tr>
 <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd> <kbd>Ctrl</kbd>+<kbd>A</kbd>/<kbd>E</kbd></td><td>move</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>←</kbd>/<kbd>→</kbd> · <kbd>Alt</kbd>+<kbd>B</kbd>/<kbd>F</kbd></td><td>move by word</td></tr>
-<tr><td><kbd>Backspace</kbd> <kbd>Delete</kbd> <kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>delete a character</td></tr>
+<tr><td><kbd>Shift</kbd> + any move</td><td>select</td></tr>
+<tr><td><kbd>Backspace</kbd> <kbd>Delete</kbd> <kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>delete a character, or the selection</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>W</kbd> · <kbd>Alt</kbd>+<kbd>Backspace</kbd></td><td>delete the previous word</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>U</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>delete to start / to end</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd></td><td>copy / cut / paste the selection (see below)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> · <kbd>Ctrl</kbd>+<kbd>_</kbd></td><td>undo (<kbd>Ctrl</kbd>+<kbd>Z</kbd> reaches the field only without <code>.Ctrl_Z_Suspends</code>)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Y</kbd> · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>redo</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>drop the selection</td></tr>
 <tr><td><kbd>Enter</kbd></td><td>sets <code>state.submitted</code> for this frame</td></tr>
-<tr><td>paste</td><td>inserted with newlines turned into spaces</td></tr>
+<tr><td>paste</td><td>inserted with newlines turned into spaces, over the selection</td></tr>
+<tr><td>mouse</td><td>click places the cursor, drag selects, double click a word, triple click all, <kbd>Shift</kbd>+click extends</td></tr>
 </table>
+<p>Typing replaces the selection. A word typed and the spaces after it undo as one step, so does a run of <kbd>Backspace</kbd>es; a field keeps <code>UNDO_LIMIT</code> steps. <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd> and <kbd>Esc</kbd> are left to your app when nothing is selected, and <kbd>Ctrl</kbd>+<kbd>V</kbd> when nothing was copied and undo / redo when there is nothing to undo or redo, so <code>Ctrl+C</code> to quit keeps working.</p>
+<p>Copying puts the text on the system clipboard with OSC 52 (sent by <code>end_frame</code>, it works over SSH) and keeps a copy for <kbd>Ctrl</kbd>+<kbd>V</kbd>, since most terminals don't let programs read their clipboard; the terminal's own paste (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>) arrives as a paste event as before. A masked field never copies. Your own widgets can use <code>copy_to_clipboard(ui, text)</code> and <code>clipboard_text(ui)</code> the same way.</p>
 <pre><code>search: hnoss.Input_State
 <span class="k">defer</span> hnoss.input_destroy(&amp;search)
 <span class="k">if</span> hnoss.input(ui, field, &amp;search, {placeholder = <span class="s">"filter…"</span>}) {
     filter(hnoss.input_text(&amp;search))
 }</code></pre>
-<p>Options: <code>placeholder</code>, <code>mask</code> (e.g. <code>"•"</code> for passwords). Helpers: <code>input_text</code>, <code>input_set</code>, <code>input_destroy</code>.</p>
+<p>Options: <code>placeholder</code>, <code>mask</code> (e.g. <code>"•"</code> for passwords). Helpers: <code>input_text</code>, <code>input_set</code> (drops the selection and the undo history), <code>input_destroy</code>, <code>input_selection</code>, <code>input_select_all</code>, <code>input_undo</code>, <code>input_redo</code>, <code>input_clear_history</code>.</p>
 </div>
 
 <h2 id="text_area">text_area</h2>
 <div class="widget">
 <div class="sig">text_area :: proc(ui: ^Ui, area: Rect, state: ^Input_State, opts := Text_Area_Options{}) -&gt; (changed: bool)</div>
-<p>A multi-line text field, word-wrapped to the width of <code>area</code>. It edits the same <code>Input_State</code> as <code>input</code>, so <code>input_text</code>, <code>input_set</code> and <code>input_destroy</code> work on it and every key of the single-line field does too; <code>state.scroll</code> is the first visible row. It scrolls to keep the caret visible and shows the terminal cursor there.</p>
+<p>A multi-line text field, word-wrapped to the width of <code>area</code>. It edits the same <code>Input_State</code> as <code>input</code>, so <code>input_text</code>, <code>input_set</code> and <code>input_destroy</code> work on it and every key of the single-line field does too, with selection, undo and the clipboard (<kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> selects by row, a triple click selects the line); <code>state.scroll</code> is the first visible row. It scrolls to keep the caret visible and shows the terminal cursor there.</p>
 <img src="widgets/text_area.svg" alt="text_area">
 <table class="ref">
 <tr><th>Keys (besides <a href="#input">input</a>'s)</th><th></th></tr>
