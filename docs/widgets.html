@@ -169,14 +169,27 @@ hnoss.log_view(ui, inner, &amp;logs, {markup = <span class="k">true</span>, scro
 <h2 id="table">table</h2>
 <div class="widget">
 <div class="sig">table :: proc(ui: ^Ui, area: Rect, columns: []Column, rows: [][]string, state: ^Table_State, opts := Table_Options{}) -&gt; (changed: bool)</div>
-<p>Rows of cells under a header. Columns are sized like a <a href="guide.html#layout">split</a>; long cells end in <code>…</code>. Navigation and mouse work like <a href="#list">list</a>.</p>
+<p>Rows of cells under a header. Columns are sized like a <a href="guide.html#layout">split</a>; long cells end in <code>…</code>. Navigation and mouse work like <a href="#list">list</a>; <code>Table_State</code> is a <code>List_State</code> (<code>selected</code>, <code>offset</code>, <code>activated</code>) with the sort and the sideways scroll.</p>
+<p><b>Sorting</b> (<code>sortable</code>): a header click sorts by that column, a second click the other way; while focused <kbd>&lt;</kbd> <kbd>&gt;</kbd> move the sort to the previous / next column and <kbd>I</kbd> reverses it. The header shows <code>▲</code> or <code>▼</code>. The table only keeps <code>state.sort</code> (a column, or <code>nil</code>) and <code>state.descending</code>, and sets <code>state.sorted</code>; sort your rows before drawing them, with <code>table_sort</code> or your own code. <code>table_sort</code> is stable, compares cells that start with a number (<code>"40 MiB"</code>) as numbers and others as text ignoring case, keeps the selection on the same row and clears <code>sorted</code>. A sort change asks for another frame through <code>hnoss.timeout</code>.</p>
+<p><b>Scrolling sideways</b>: when the columns' least widths (cells, or <code>min_width</code> for <code>percent()</code> / <code>fill()</code> columns) don't fit, each gets its least width and the table scrolls: <kbd>←</kbd> <kbd>→</kbd> (<kbd>h</kbd> <kbd>l</kbd>) by <code>TABLE_SCROLL_STEP</code> while focused, <kbd>Shift</kbd>+wheel or a sideways wheel, and an optional scrollbar along the bottom (<code>hscrollbar</code>). The first <code>frozen</code> columns stay in place. When everything fits, <kbd>←</kbd> <kbd>→</kbd> are left to the app.</p>
 <img src="widgets/table.svg" alt="table">
 <pre><code>cols := []hnoss.Column{
     {title = <span class="s">"PID"</span>,  width = 7, align = .Right},
     {title = <span class="s">"Name"</span>, width = hnoss.fill()},
     {title = <span class="s">"CPU"</span>,  width = hnoss.percent(10), align = .Right},
 }
-hnoss.table(ui, inner, cols, rows, &amp;state, {scrollbar = <span class="k">true</span>})</code></pre>
+<span class="k">if</span> state.sorted { hnoss.table_sort(rows, &amp;state) }
+hnoss.table(ui, inner, cols, rows, &amp;state, {scrollbar = <span class="k">true</span>, sortable = <span class="k">true</span>, hscrollbar = <span class="k">true</span>, frozen = 1})</code></pre>
+<table class="ref">
+<tr><th>Table_Options</th><th></th></tr>
+<tr><td><code>scrollbar</code> · <code>hscrollbar</code></td><td>when the rows / the columns don't fit</td></tr>
+<tr><td><code>gap</code></td><td>cells between columns (default 1)</td></tr>
+<tr><td><code>sortable</code></td><td>header clicks and <kbd>&lt;</kbd> <kbd>&gt;</kbd> <kbd>I</kbd> set the sort</td></tr>
+<tr><td><code>frozen</code></td><td>the first columns stay while the rest scroll sideways</td></tr>
+<tr><th>Column</th><th></th></tr>
+<tr><td><code>title</code> · <code>width</code> · <code>align</code></td><td>markup · a split size · of the title and cells</td></tr>
+<tr><td><code>min_width</code></td><td>for a <code>percent()</code> / <code>fill()</code> column: the least it gets before the table scrolls sideways</td></tr>
+</table>
 </div>
 
 <h2 id="tree">tree</h2>
