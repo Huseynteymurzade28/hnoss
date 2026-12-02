@@ -53,6 +53,17 @@ Theme :: struct {
 	warning:            Style,
 	error:              Style, // also the message under an invalid field (see form_field)
 	invalid:            Style, // patched over the border of an invalid field
+
+	// code_view
+	line_number:        Style, // the gutter (the current line's number is in text)
+	current_line:       Style, // filled under the current line
+	code_keyword:       Style,
+	code_type:          Style, // built-in types and constants
+	code_string:        Style,
+	code_number:        Style,
+	code_comment:       Style,
+	diff_add:           Style, // + lines of a diff
+	diff_remove:        Style, // - lines
 }
 
 DEFAULT_THEME :: Theme {
@@ -93,8 +104,17 @@ DEFAULT_THEME :: Theme {
 	success            = {fg = .Green},
 	warning            = {fg = .Yellow, add = {.Bold}},
 	error              = {fg = .Red, add = {.Bold}},
-
 	invalid            = {fg = .Red},
+
+	line_number        = {fg = .Bright_Black},
+	current_line       = {bg = .Bright_Black},
+	code_keyword       = {fg = .Magenta, add = {.Bold}},
+	code_type          = {fg = .Cyan},
+	code_string        = {fg = .Green},
+	code_number        = {fg = .Yellow},
+	code_comment       = {fg = .Bright_Black, add = {.Italic}},
+	diff_add           = {fg = .Green},
+	diff_remove        = {fg = .Red},
 }
 
 // The presets below all fill the frame with their background, so they
@@ -140,8 +160,17 @@ ODLAR_YURDU_THEME :: Theme {
 	success            = {fg = style.Rgb{0x95, 0xd5, 0xb2}},
 	warning            = {fg = style.Rgb{0xff, 0xd1, 0x66}, add = {.Bold}},
 	error              = {fg = style.Rgb{0xe6, 0x39, 0x46}, add = {.Bold}},
-
 	invalid            = {fg = style.Rgb{0xe6, 0x39, 0x46}},
+
+	line_number        = {fg = ODLAR_DIM},
+	current_line       = {bg = ODLAR_TRACK},
+	code_keyword       = {fg = ODLAR_ACCENT, add = {.Bold}},
+	code_type          = {fg = style.Rgb{0xff, 0xd1, 0x66}},
+	code_string        = {fg = style.Rgb{0x95, 0xd5, 0xb2}},
+	code_number        = {fg = style.Rgb{0x8e, 0xca, 0xe6}},
+	code_comment       = {fg = ODLAR_DIM, add = {.Italic}},
+	diff_add           = {fg = style.Rgb{0x95, 0xd5, 0xb2}},
+	diff_remove        = {fg = style.Rgb{0xe6, 0x39, 0x46}},
 }
 
 // "Xəzər", the Caspian: shallow teal on deep blue.
@@ -184,8 +213,17 @@ XEZER_THEME :: Theme {
 	success            = {fg = style.Rgb{0x80, 0xff, 0xdb}},
 	warning            = {fg = style.Rgb{0xff, 0xd1, 0x66}, add = {.Bold}},
 	error              = {fg = style.Rgb{0xff, 0x6b, 0x6b}, add = {.Bold}},
-
 	invalid            = {fg = style.Rgb{0xff, 0x6b, 0x6b}},
+
+	line_number        = {fg = XEZER_DIM},
+	current_line       = {bg = XEZER_TRACK},
+	code_keyword       = {fg = XEZER_ACCENT, add = {.Bold}},
+	code_type          = {fg = style.Rgb{0x80, 0xff, 0xdb}},
+	code_string        = {fg = style.Rgb{0xff, 0xd1, 0x66}},
+	code_number        = {fg = style.Rgb{0xc3, 0xa6, 0xff}},
+	code_comment       = {fg = XEZER_DIM, add = {.Italic}},
+	diff_add           = {fg = style.Rgb{0x80, 0xff, 0xdb}},
+	diff_remove        = {fg = style.Rgb{0xff, 0x6b, 0x6b}},
 }
 
 // Dark text on near-white, with a blue accent.
@@ -228,8 +266,17 @@ LIGHT_THEME :: Theme {
 	success            = {fg = style.Rgb{0x1a, 0x7f, 0x37}},
 	warning            = {fg = style.Rgb{0x9a, 0x67, 0x00}, add = {.Bold}},
 	error              = {fg = style.Rgb{0xcf, 0x22, 0x2e}, add = {.Bold}},
-
 	invalid            = {fg = style.Rgb{0xcf, 0x22, 0x2e}},
+
+	line_number        = {fg = LIGHT_DIM},
+	current_line       = {bg = LIGHT_TRACK},
+	code_keyword       = {fg = LIGHT_ACCENT, add = {.Bold}},
+	code_type          = {fg = style.Rgb{0x82, 0x50, 0xdf}},
+	code_string        = {fg = style.Rgb{0x1a, 0x7f, 0x37}},
+	code_number        = {fg = style.Rgb{0x9a, 0x67, 0x00}},
+	code_comment       = {fg = LIGHT_DIM, add = {.Italic}},
+	diff_add           = {fg = style.Rgb{0x1a, 0x7f, 0x37}},
+	diff_remove        = {fg = style.Rgb{0xcf, 0x22, 0x2e}},
 }
 
 // Bright white and yellow on black, from the 16 named colors only, so it
@@ -274,8 +321,17 @@ HIGH_CONTRAST_THEME :: Theme {
 	success            = {fg = .Bright_Green},
 	warning            = {fg = .Bright_Yellow, add = {.Bold}},
 	error              = {fg = .Bright_Red, add = {.Bold}},
-
 	invalid            = {fg = .Bright_Red, add = {.Bold}},
+
+	line_number        = {fg = .White},
+	current_line       = {bg = .Bright_Black},
+	code_keyword       = {fg = .Bright_Yellow, add = {.Bold}},
+	code_type          = {fg = .Bright_Cyan},
+	code_string        = {fg = .Bright_Green},
+	code_number        = {fg = .Bright_Magenta},
+	code_comment       = {fg = .White, add = {.Italic}},
+	diff_add           = {fg = .Bright_Green},
+	diff_remove        = {fg = .Bright_Red},
 }
 
 @(private) ODLAR_BG     :: style.Rgb{0x14, 0x09, 0x06}

@@ -29,6 +29,7 @@
 	<a href="#scroll_view">scroll_view</a>
 	<a href="#split_pane">split_pane</a>
 	<a href="#log_view">log_view</a>
+	<a href="#code_view">code_view</a>
 	<h4>Selection</h4>
 	<a href="#list">list</a>
 	<a href="#table">table</a>
@@ -151,6 +152,32 @@ log_appendf :: proc(state: ^Log_State, format: string, args: ..any)</div>
 hnoss.log_appendf(&amp;logs, <span class="s">"[green]INFO[/] %s: %d°C"</span>, city, temp)
 hnoss.log_view(ui, inner, &amp;logs, {markup = <span class="k">true</span>, scrollbar = <span class="k">true</span>})</code></pre>
 <p><code>log_len</code> and <code>log_line(state, i)</code> (0 = the oldest kept) read the lines back; <code>log_clear</code> drops them all.</p>
+</div>
+
+<h2 id="code_view">code_view</h2>
+<div class="widget">
+<div class="sig">code_view :: proc(ui: ^Ui, area: Rect, code: string, state: ^Code_State, opts := Code_Options{}) -&gt; (changed: bool)</div>
+<p>Read-only code with a line-number gutter, the current line highlighted and a simple token highlighter: keywords, built-in types and constants, strings, comments (line and block, also across lines) and numbers. Long lines are cut, not wrapped; the view scrolls sideways. <code>Code_State</code> holds the current <code>line</code>, the first line shown (<code>offset</code>) and <code>scroll_x</code>; it returns <code>true</code> when the current line changed. With <code>diff</code>, <code>code</code> is a unified diff: <code>+</code> and <code>-</code> lines are colored, <code>@@</code> hunks in <code>accent</code>, file headers in <code>title</code>.</p>
+<p class="keys">Focused: <kbd>↑</kbd> <kbd>↓</kbd> (<kbd>k</kbd> <kbd>j</kbd>) the current line · <kbd>PgUp</kbd> <kbd>PgDn</kbd> a page · <kbd>Home</kbd> <kbd>End</kbd> (<kbd>g</kbd> <kbd>G</kbd>) the ends · <kbd>←</kbd> <kbd>→</kbd> (<kbd>h</kbd> <kbd>l</kbd>) sideways by <code>CODE_SCROLL_STEP</code> · click picks a line · wheel scrolls (<kbd>Shift</kbd>+wheel sideways).</p>
+<table class="ref">
+<tr><th>Code_Options</th><th></th></tr>
+<tr><td><code>language</code></td><td>a <code>^Language</code>; <code>nil</code>: no highlighting. Built in: <code>LANG_ODIN</code> <code>LANG_C</code> <code>LANG_GO</code> <code>LANG_PYTHON</code> <code>LANG_JAVASCRIPT</code> <code>LANG_SHELL</code></td></tr>
+<tr><td><code>diff</code></td><td>color the lines of a unified diff instead</td></tr>
+<tr><td><code>no_line_numbers</code> · <code>first_number</code></td><td>hide the gutter · the number of the first line (default 1)</td></tr>
+<tr><td><code>tab_width</code> · <code>scrollbar</code></td><td>default 4 · when the lines don't fit</td></tr>
+<tr><th>Language</th><th></th></tr>
+<tr><td><code>name</code> · <code>keywords</code> · <code>types</code></td><td>plain data: word lists</td></tr>
+<tr><td><code>line_comment</code> · <code>block_comment</code></td><td><code>"//"</code> · <code>{"/*", "*/"}</code></td></tr>
+<tr><td><code>quotes</code> · <code>escape</code></td><td>the characters that open a string · the escape byte (<code>'\\'</code>)</td></tr>
+</table>
+<pre><code>SOURCE :: <span class="k">#load</span>(<span class="s">"main.odin"</span>, string)
+st: hnoss.Code_State
+...
+hnoss.code_view(ui, inner, SOURCE, &amp;st, {language = hnoss.LANG_ODIN, scrollbar = <span class="k">true</span>})
+
+lua := hnoss.Language{name = <span class="s">"Lua"</span>, keywords = {<span class="s">"local"</span>, <span class="s">"function"</span>, <span class="s">"end"</span>, <span class="s">"if"</span>, <span class="s">"then"</span>}, line_comment = <span class="s">"--"</span>, quotes = <span class="s">"\"'"</span>}
+hnoss.code_view(ui, inner, script, &amp;st2, {language = &amp;lua})</code></pre>
+<p>Theme: <code>line_number</code>, <code>current_line</code>, <code>code_keyword</code>, <code>code_type</code>, <code>code_string</code>, <code>code_number</code>, <code>code_comment</code>, <code>diff_add</code>, <code>diff_remove</code>, set in every preset.</p>
 </div>
 
 <h2 id="list">list</h2>
