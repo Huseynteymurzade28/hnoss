@@ -16,6 +16,8 @@ Input_State :: struct {
 	scroll:    int,         // first visible cell (in a text_area: row)
 	submitted: bool,        // Enter was pressed this frame (not in a text_area)
 	goal:      Maybe(int),  // text_area: the column ↑↓ aim for
+	anchor:    Maybe(int),  // the other end of the selection, if any (byte offset)
+	history:   Edit_History, // undo / redo
 }
 
 Input_Options :: struct {
@@ -27,12 +29,21 @@ Input_Options :: struct {
 // and supports:
 //   ← →  Home End  Ctrl+A Ctrl+E     move (by grapheme)
 //   Ctrl+← Ctrl+→  Alt+B Alt+F        move by word
-//   Backspace Delete Ctrl+D            delete a grapheme
+//   Shift + any of those               select
+//   Backspace Delete Ctrl+D            delete a grapheme (or the selection)
 //   Ctrl+W Alt+Backspace               delete the previous word
 //   Ctrl+U Ctrl+K                      delete to start / to end
+//   Ctrl+C Ctrl+X Ctrl+V               copy / cut / paste (see copy_to_clipboard)
+//   Ctrl+Z or Ctrl+_                   undo (Ctrl+Z only without Ctrl_Z_Suspends)
+//   Ctrl+Y Ctrl+Shift+Z                redo (both left to the app when there is nothing to do)
+//   Esc                                drop the selection
 //   Enter                              sets state.submitted
-// Clicking focuses it and places the cursor. Shows the terminal cursor at
-// the caret. Returns true when the text changed.
+// Typing or pasting replaces the selection. Ctrl+C, Ctrl+X and Esc are left
+// to the app when nothing is selected, Ctrl+V when nothing was copied; a
+// masked field never copies. Clicking focuses it and places the cursor,
+// dragging selects, a double click selects a word, a triple click all of
+// it, Shift+click extends the selection. Shows the terminal cursor at the
+// caret. Returns true when the text changed.
 input :: proc(ui: ^Ui, area: Rect, state: ^Input_State, opts := Input_Options{}) -> (changed: bool) {
 	state.submitted = false
 	if area.width <= 0 || area.height <= 0 {
@@ -45,23 +56,38 @@ input :: proc(ui: ^Ui, area: Rect, state: ^Input_State, opts := Input_Options{})
 			if ui.handled[i] { continue }
 			switch e in ev {
 			case input.Key:
-				used, edited := edit_key(state, e)
+				used, edited := edit_key(ui.mem, state, e, secret = opts.mask != "")
 				if used { consume(ui, i) }
 				changed ||= edited
 			case input.Paste:
-				insert(state, single_line(e.text))
+				if insert(state, single_line(e.text)) { changed = true }
 				consume(ui, i)
-				changed = true
 			case input.Mouse, input.Resize, input.Focus:
 			}
 		}
 	}
 
 	it: Key_Iter
-	for m, i in next_mouse(ui, nil, area, &it) {
-		if m.kind != .Press || m.button != .Left { continue }
-		ui.mem.focus = state
-		state.cursor = byte_at_cell(state, opts, m.x - area.x + state.scroll)
+	for m, i in next_mouse(ui, state, area, &it) {
+		pos := byte_at_cell(state, opts, m.x - area.x + state.scroll)
+		#partial switch m.kind {
+		case .Press:
+			if m.button != .Left { continue }
+			ui.mem.focus = state
+			ui.mem.active = state
+			// a double click in a masked field selects all of it: words would
+			// give away where its spaces are
+			clicks: u8 = 3 if opts.mask != "" && m.clicks == 2 else m.clicks
+			click_select(state, pos, clicks, .Shift in m.mods)
+		case .Drag:
+			if ui.mem.active != state { continue }
+			drag_select(state, pos)
+		case .Release:
+			if ui.mem.active != state { continue }
+			ui.mem.active = nil
+		case:
+			continue
+		}
 		consume(ui, i)
 	}
 
@@ -77,16 +103,21 @@ input :: proc(ui: ^Ui, area: Rect, state: ^Input_State, opts := Input_Options{})
 	if len(state.text) == 0 && opts.placeholder != "" {
 		buffer.set_string(ui.buf, area.x, area.y, opts.placeholder, ui.theme.muted, W)
 	} else {
-		col := 0
+		sel_from, sel_to, has_sel := selection_range(state)
+		has_sel &&= focused(ui, state)
+		col, pos := 0, 0
 		s := string(state.text[:])
 		for len(s) > 0 {
 			cluster, w, rest := text.next_grapheme(s)
 			s = rest
+			at := pos
+			pos += len(cluster)
 			if opts.mask != "" {
 				cluster, w = opts.mask, text.width(opts.mask)
 			}
 			if col >= state.scroll && col + w <= state.scroll + W {
-				buffer.set_symbol(ui.buf, area.x + col - state.scroll, area.y, cluster, w, ui.theme.input)
+				st := ui.theme.selected if has_sel && at >= sel_from && at < sel_to else ui.theme.input
+				buffer.set_symbol(ui.buf, area.x + col - state.scroll, area.y, cluster, w, st)
 			}
 			col += w
 			if col >= state.scroll + W { break }
@@ -103,80 +134,109 @@ input_text :: proc(state: ^Input_State) -> string {
 	return string(state.text[:])
 }
 
-// Replaces the text and puts the cursor at the end.
+// Replaces the text and puts the cursor at the end. The selection and the
+// undo history are dropped.
 input_set :: proc(state: ^Input_State, s: string) {
 	clear(&state.text)
 	append(&state.text, s)
 	state.cursor = len(state.text)
+	state.anchor = nil
+	input_clear_history(state)
 }
 
 input_destroy :: proc(state: ^Input_State) {
+	input_clear_history(state)
 	delete(state.text)
 	state^ = {}
 }
 
 // Applies one key. `used`: the key was meant for the field (so consume it);
-// `edited`: the text changed.
+// `edited`: the text changed. `multiline`: Ctrl+V keeps newlines; `secret`:
+// nothing is copied out of it.
 @(private)
-edit_key :: proc(state: ^Input_State, k: input.Key) -> (used, edited: bool) {
+edit_key :: proc(m: ^Memory, state: ^Input_State, k: input.Key, multiline := false, secret := false) -> (used, edited: bool) {
 	s := string(state.text[:])
 	ctrl := .Ctrl in k.mods
 	alt := .Alt in k.mods
+	shift := .Shift in k.mods
+	sel_from, sel_to, has_sel := selection_range(state)
 	used = true
 	#partial switch k.code {
 	case .Char:
+		c := k.char
 		switch {
 		case !ctrl && !alt:
-			buf, n := utf8.encode_rune(k.char)
-			insert(state, string(buf[:n]))
-			edited = true
-		case ctrl && k.char == 'a': state.cursor = 0
-		case ctrl && k.char == 'e': state.cursor = len(s)
-		case ctrl && k.char == 'u': edited = delete_range(state, 0, state.cursor)
-		case ctrl && k.char == 'k': edited = delete_range(state, state.cursor, len(s))
-		case ctrl && k.char == 'w': edited = delete_range(state, word_start(s, state.cursor), state.cursor)
-		case ctrl && k.char == 'd': edited = delete_range(state, state.cursor, next_boundary(s, state.cursor))
-		case alt && k.char == 'b':  state.cursor = word_start(s, state.cursor)
-		case alt && k.char == 'f':  state.cursor = word_end(s, state.cursor)
+			buf, n := utf8.encode_rune(c)
+			edited = type_text(state, string(buf[:n]))
+		case ctrl && (c == 'y' || c == 'Z' || (c == 'z' && shift)):
+			// with nothing to redo / undo the key is left to the app
+			edited = input_redo(state)
+			used = edited
+		case ctrl && (c == 'z' || c == '_' || c == '/'):
+			edited = input_undo(state)
+			used = edited
+		case ctrl && (c == 'c' || c == 'x'):
+			if !has_sel || secret {
+				used = false
+				break
+			}
+			copy_text(m, s[sel_from:sel_to])
+			if c == 'x' { edited = delete_range(state, sel_from, sel_to) }
+		case ctrl && c == 'v':
+			if len(m.clipboard) == 0 {
+				used = false
+				break
+			}
+			clip := string(m.clipboard[:])
+			edited = insert(state, multi_line(clip) if multiline else single_line(clip))
+		case ctrl && c == 'a': move(state, 0, shift)
+		case ctrl && c == 'e': move(state, len(s), shift)
+		case ctrl && c == 'u': edited = delete_range(state, 0, state.cursor)
+		case ctrl && c == 'k': edited = delete_range(state, state.cursor, len(s))
+		case ctrl && c == 'w':
+			edited = delete_range(state, sel_from, sel_to) if has_sel else delete_range(state, word_start(s, state.cursor), state.cursor)
+		case ctrl && c == 'd':
+			edited = delete_range(state, sel_from, sel_to) if has_sel else delete_range(state, state.cursor, next_boundary(s, state.cursor), .Deleting_Forward)
+		case alt && c == 'b': move(state, word_start(s, state.cursor), shift)
+		case alt && c == 'f': move(state, word_end(s, state.cursor), shift)
 		case: used = false
 		}
 	case .Backspace:
-		if alt || ctrl {
-			edited = delete_range(state, word_start(s, state.cursor), state.cursor)
-		} else {
-			edited = delete_range(state, prev_boundary(s, state.cursor), state.cursor)
+		switch {
+		case has_sel:     edited = delete_range(state, sel_from, sel_to)
+		case alt || ctrl: edited = delete_range(state, word_start(s, state.cursor), state.cursor)
+		case:             edited = delete_range(state, prev_boundary(s, state.cursor), state.cursor, .Deleting_Back)
 		}
 	case .Delete:
-		edited = delete_range(state, state.cursor, next_boundary(s, state.cursor))
+		if has_sel {
+			edited = delete_range(state, sel_from, sel_to)
+		} else {
+			edited = delete_range(state, state.cursor, next_boundary(s, state.cursor), .Deleting_Forward)
+		}
 	case .Left:
-		state.cursor = word_start(s, state.cursor) if ctrl || alt else prev_boundary(s, state.cursor)
+		switch {
+		case has_sel && !shift: move(state, sel_from, false) // collapse to the start
+		case ctrl || alt:       move(state, word_start(s, state.cursor), shift)
+		case:                   move(state, prev_boundary(s, state.cursor), shift)
+		}
 	case .Right:
-		state.cursor = word_end(s, state.cursor) if ctrl || alt else next_boundary(s, state.cursor)
+		switch {
+		case has_sel && !shift: move(state, sel_to, false)
+		case ctrl || alt:       move(state, word_end(s, state.cursor), shift)
+		case:                   move(state, next_boundary(s, state.cursor), shift)
+		}
 	case .Home:
-		state.cursor = 0
+		move(state, 0, shift)
 	case .End:
-		state.cursor = len(s)
+		move(state, len(s), shift)
+	case .Esc:
+		if has_sel { state.anchor = nil } else { used = false }
 	case .Enter:
 		state.submitted = true
 	case:
 		used = false
 	}
 	return
-}
-
-@(private)
-insert :: proc(state: ^Input_State, s: string) {
-	if len(s) == 0 { return }
-	inject_at(&state.text, state.cursor, s)
-	state.cursor += len(s)
-}
-
-@(private)
-delete_range :: proc(state: ^Input_State, from, to: int) -> bool {
-	if from >= to { return false }
-	remove_range(&state.text, from, to)
-	state.cursor = from
-	return true
 }
 
 // Paste into a one-line field: newlines and tabs become spaces, other

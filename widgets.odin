@@ -109,6 +109,14 @@ Input_Options :: widgets.Input_Options
 input_text :: widgets.input_text
 input_set :: widgets.input_set
 input_destroy :: widgets.input_destroy
+input_selection :: widgets.input_selection
+input_select_all :: widgets.input_select_all
+input_undo :: widgets.input_undo
+input_redo :: widgets.input_redo
+input_clear_history :: widgets.input_clear_history
+copy_to_clipboard :: widgets.copy_to_clipboard
+clipboard_text :: widgets.clipboard_text
+UNDO_LIMIT :: widgets.UNDO_LIMIT
 text_area :: widgets.text_area
 Text_Area_Options :: widgets.Text_Area_Options
 graph :: widgets.graph

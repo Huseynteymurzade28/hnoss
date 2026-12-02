@@ -599,6 +599,189 @@ widget_input_click_places_cursor :: proc(t: ^testing.T) {
 }
 
 @(test)
+widget_input_selection_keys :: proc(t: ^testing.T) {
+	hs := harness(20, 1)
+	st: widgets.Input_State
+	defer widgets.input_destroy(&st)
+	widgets.input_set(&st, "salam dünya")
+	ui := frame(hs)
+	widgets.focus(ui, &st)
+
+	// Shift+Ctrl+← twice from the end selects both words, Shift+→ gives one back.
+	ui = frame(hs, key(.Left, {.Ctrl, .Shift}), key(.Right, {.Shift}))
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_selection(&st), "ünya")
+	expect_style(t, &hs.buf, widgets.DEFAULT_THEME.selected, `
+		       ####
+	`)
+
+	// Typing replaces it; ← without Shift collapses a selection to its start.
+	ui = frame(hs, ch('X'), key(.Home, {.Shift}))
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_text(&st), "salam dX")
+	testing.expect_value(t, widgets.input_selection(&st), "salam dX")
+	ui = frame(hs, key(.Left), key(.Right, {.Shift}), key(.Backspace))
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_text(&st), "alam dX")
+	testing.expect_value(t, st.cursor, 0)
+
+	// Esc drops a selection, and is left to the app when there is none.
+	ui = frame(hs, key(.End, {.Shift}), key(.Esc), key(.Esc))
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_selection(&st), "")
+	testing.expect_value(t, len(widgets.unhandled(ui)), 1)
+}
+
+@(test)
+widget_input_undo_redo :: proc(t: ^testing.T) {
+	hs := harness(20, 1)
+	st: widgets.Input_State
+	defer widgets.input_destroy(&st)
+	ui := frame(hs)
+	widgets.focus(ui, &st)
+
+	// A word and the spaces after it are one step; the Backspaces another.
+	ui = frame(hs, ..typed("bir iki"))
+	widgets.input(ui, ui.area, &st)
+	ui = frame(hs, key(.Backspace), key(.Backspace))
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_text(&st), "bir i")
+
+	undo := ch('_', {.Ctrl})
+	ui = frame(hs, undo)
+	testing.expect(t, widgets.input(ui, ui.area, &st))
+	testing.expect_value(t, widgets.input_text(&st), "bir iki")
+	ui = frame(hs, undo)
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_text(&st), "bir ")
+	ui = frame(hs, ch('z', {.Ctrl}))
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_text(&st), "")
+	ui = frame(hs, undo) // nothing left: no change, and the key goes to the app
+	testing.expect(t, !widgets.input(ui, ui.area, &st))
+	testing.expect_value(t, len(widgets.unhandled(ui)), 1)
+
+	ui = frame(hs, ch('y', {.Ctrl}), ch('z', {.Ctrl, .Shift}))
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_text(&st), "bir iki")
+	testing.expect_value(t, st.cursor, 7)
+
+	// A new edit drops what could be redone.
+	ui = frame(hs, undo, ch('!'), ch('y', {.Ctrl}))
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_text(&st), "bir !")
+
+	// A move ends the step being typed.
+	ui = frame(hs, key(.Home), ch('A'), key(.End), ch('B'), undo)
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_text(&st), "Abir !")
+}
+
+@(test)
+widget_input_clipboard :: proc(t: ^testing.T) {
+	hs := harness(20, 1)
+	defer delete(hs.mem.clipboard)
+	st: widgets.Input_State
+	defer widgets.input_destroy(&st)
+	widgets.input_set(&st, "Gəncə Şəki")
+	ui := frame(hs)
+	widgets.focus(ui, &st)
+
+	// Nothing selected: Ctrl+C and Ctrl+V go to the app.
+	ui = frame(hs, ch('c', {.Ctrl}), ch('v', {.Ctrl}))
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, len(widgets.unhandled(ui)), 2)
+	testing.expect(t, !hs.mem.copied)
+
+	ui = frame(hs, key(.Left, {.Ctrl, .Shift}), ch('x', {.Ctrl}))
+	testing.expect(t, widgets.input(ui, ui.area, &st))
+	testing.expect_value(t, widgets.input_text(&st), "Gəncə ")
+	testing.expect_value(t, widgets.clipboard_text(ui), "Şəki")
+	testing.expect(t, hs.mem.copied)
+
+	ui = frame(hs, key(.Home), ch('v', {.Ctrl}), ch(' '))
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_text(&st), "Şəki Gəncə ")
+
+	// A password field never lets its text out.
+	hs.mem.copied = false
+	widgets.input_select_all(&st)
+	ui = frame(hs, ch('c', {.Ctrl}))
+	widgets.input(ui, ui.area, &st, {mask = "•"})
+	testing.expect(t, !hs.mem.copied)
+	testing.expect_value(t, widgets.clipboard_text(ui), "Şəki")
+}
+
+@(test)
+widget_input_mouse_selection :: proc(t: ^testing.T) {
+	hs := harness(20, 1)
+	st: widgets.Input_State
+	defer widgets.input_destroy(&st)
+	widgets.input_set(&st, "one two three")
+
+	drag :: proc(x, y: int) -> input.Event {
+		return input.Mouse{kind = .Drag, button = .Left, x = x, y = y}
+	}
+	ui := frame(hs, click(1, 0), drag(6, 0), drag(30, 3)) // past the end, off the field
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_selection(&st), "ne two three")
+	ui = frame(hs, click(30, 3, .Release), drag(2, 0)) // released: no more dragging
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_selection(&st), "ne two three")
+
+	double := input.Mouse{kind = .Press, button = .Left, x = 5, y = 0, clicks = 2}
+	ui = frame(hs, double)
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_selection(&st), "two")
+
+	shift_click := input.Mouse{kind = .Press, button = .Left, x = 11, y = 0, clicks = 1, mods = {.Shift}}
+	ui = frame(hs, shift_click)
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_selection(&st), "two thr")
+
+	triple := input.Mouse{kind = .Press, button = .Left, x = 5, y = 0, clicks = 3}
+	ui = frame(hs, triple)
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_selection(&st), "one two three")
+
+	// In a masked field a double click selects everything, not a word.
+	ui = frame(hs, click(0, 0), double)
+	widgets.input(ui, ui.area, &st, {mask = "•"})
+	testing.expect_value(t, widgets.input_selection(&st), "one two three")
+}
+
+@(test)
+widget_text_area_selection :: proc(t: ^testing.T) {
+	hs := harness(10, 3)
+	st: widgets.Input_State
+	defer widgets.input_destroy(&st)
+	widgets.input_set(&st, "ab\ncd\nef")
+	ui := frame(hs)
+	widgets.focus(ui, &st)
+
+	// From the end of "ab" down two rows: the line breaks show as a cell.
+	ui = frame(hs, key(.Up), key(.Up), key(.Down, {.Shift}))
+	widgets.text_area(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_selection(&st), "\ncd")
+	expect_style(t, &hs.buf, widgets.DEFAULT_THEME.selected, `
+		  #
+		##
+	`)
+
+	ui = frame(hs, key(.Enter))
+	widgets.text_area(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_text(&st), "ab\n\nef")
+	ui = frame(hs, ch('_', {.Ctrl}))
+	widgets.text_area(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_text(&st), "ab\ncd\nef")
+
+	triple := input.Mouse{kind = .Press, button = .Left, x = 1, y = 2, clicks = 3}
+	ui = frame(hs, triple)
+	widgets.text_area(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_selection(&st), "ef")
+}
+
+@(test)
 widget_graph_braille :: proc(t: ^testing.T) {
 	hs := harness(2, 1)
 	ui := frame(hs)

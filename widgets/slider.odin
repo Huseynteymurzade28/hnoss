@@ -188,7 +188,7 @@ number_input :: proc(ui: ^Ui, area: Rect, state: ^Number_State, opts := Number_O
 			if ui.handled[i] { continue }
 			#partial switch e in ev {
 			case input.Key:
-				if number_key(state, e, opts, step) { consume(ui, i) }
+				if number_key(ui.mem, state, e, opts, step) { consume(ui, i) }
 			case input.Paste:
 				tmp := number_text(state)
 				insert(&tmp, single_line(e.text))
@@ -247,7 +247,7 @@ number_input :: proc(ui: ^Ui, area: Rect, state: ^Number_State, opts := Number_O
 
 // One key for a focused number_input; true if it was used.
 @(private)
-number_key :: proc(state: ^Number_State, k: input.Key, opts: Number_Options, step: f64) -> bool {
+number_key :: proc(m: ^Memory, state: ^Number_State, k: input.Key, opts: Number_Options, step: f64) -> bool {
 	#partial switch k.code {
 	case .Up:        number_step(state, opts, step)
 	case .Down:      number_step(state, opts, -step)
@@ -266,7 +266,7 @@ number_key :: proc(state: ^Number_State, k: input.Key, opts: Number_Options, ste
 		return false
 	case:
 		tmp := number_text(state)
-		used, _ := edit_key(&tmp, k)
+		used, _ := edit_key(m, &tmp, k)
 		number_keep(state, &tmp, opts)
 		return used
 	}
