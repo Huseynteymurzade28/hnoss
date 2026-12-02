@@ -8,6 +8,7 @@ import "../style"
 Box_Options :: struct {
 	border:  Maybe(Border), // default: theme.border_kind
 	focused: bool,          // draw with theme.border_focused
+	invalid: bool,          // ...and theme.invalid over it: the field failed its check (see form_field)
 	align:   pen.Align,     // title alignment
 	style:   Style,         // patched over the border style
 	fill:    Maybe(Style),  // blank the inside with this style first
@@ -30,7 +31,9 @@ box :: proc(ui: ^Ui, area: Rect, title := "", opts := Box_Options{}) -> Rect {
 	}
 
 	g := BORDER_GLYPHS[kind]
-	st := style.patch(ui.theme.border_focused if opts.focused else ui.theme.border, opts.style)
+	st := ui.theme.border_focused if opts.focused else ui.theme.border
+	if opts.invalid { st = style.patch(st, ui.theme.invalid) }
+	st = style.patch(st, opts.style)
 	x0, y0 := area.x, area.y
 	x1, y1 := area.x + area.width - 1, area.y + area.height - 1
 	for x in x0 + 1 ..< x1 {

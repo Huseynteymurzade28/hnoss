@@ -67,7 +67,7 @@ palette :: proc(ui: ^Ui, items: []string, state: ^Palette_State, opts := Palette
 				case k.code == .Char && k.char == 'n' && k.mods == {.Ctrl}: state.selected += 1
 				case:
 					edited: bool
-					used, edited = edit_key(&state.query, k)
+					used, edited = edit_key(ui.mem, &state.query, k)
 					if edited { state.selected, state.offset = 0, 0 }
 				}
 			}
