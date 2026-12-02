@@ -71,6 +71,8 @@ list_set_query :: widgets.list_set_query
 table :: widgets.table
 Table_State :: widgets.Table_State
 Table_Options :: widgets.Table_Options
+table_sort :: widgets.table_sort
+TABLE_SCROLL_STEP :: widgets.TABLE_SCROLL_STEP
 Column :: widgets.Column
 tree :: widgets.tree
 Tree_Item :: widgets.Tree_Item

@@ -1,4 +1,5 @@
 // Widget example: table. Column sizing with cells/percent/fill, alignment, selection.
+// Click a header (or < > I) to sort; in a narrow terminal ← → scroll sideways, PID stays.
 //   q / Esc  quit (unless a widget uses the key)
 package main
 
@@ -20,8 +21,8 @@ main :: proc() {
 	st: hnoss.Table_State
 	cols := [?]hnoss.Column{
 		{title = "PID", width = 7, align = .Right},
-		{title = "Name", width = hnoss.fill()},
-		{title = "User", width = hnoss.percent(15)},
+		{title = "Name", width = hnoss.fill(), min_width = 12},
+		{title = "User", width = hnoss.percent(15), min_width = 6},
 		{title = "CPU %", width = 7, align = .Right},
 		{title = "Mem", width = 9, align = .Right},
 	}
@@ -52,10 +53,11 @@ main :: proc() {
 		ui := hnoss.ui(f, events)
 		area := hnoss.inset(f.area, 1)
 		footer := hnoss.cut_bottom(&area, 1)
-		hnoss.label(ui, footer, "[dim]↑↓ jk · click · wheel · q quit[/]")
+		hnoss.label(ui, footer, "[dim]↑↓ jk · click · wheel · header or < > I sort · ←→ scroll · q quit[/]")
 		hnoss.focus(ui, &st)
 		inner := hnoss.box(ui, area, fmt.tprintf("[b]processes[/] %d", len(rows)), {focused = true})
-		hnoss.table(ui, inner, cols[:], rows[:], &st, {scrollbar = true})
+		if st.sorted { hnoss.table_sort(rows[:], &st) }
+		hnoss.table(ui, inner, cols[:], rows[:], &st, {scrollbar = true, sortable = true, hscrollbar = true, frozen = 1})
 		for ev in hnoss.unhandled(ui) {
 			if hnoss.is_char(ev, 'q') || hnoss.is_key(ev, .Esc) || hnoss.is_char(ev, 'c', {.Ctrl}) {
 				break loop
@@ -63,7 +65,7 @@ main :: proc() {
 		}
 		hnoss.end_frame(&term)
 		free_all(context.temp_allocator)
-		events = hnoss.poll_events(&term, -1)
+		events = hnoss.poll_events(&term, hnoss.timeout(&term, -1))
 		if term.error != .None {
 			break
 		}
