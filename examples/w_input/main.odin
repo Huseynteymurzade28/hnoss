@@ -1,4 +1,5 @@
 // Widget example: text input. Two fields, Tab moves focus, Enter submits; q typed into a field does not quit.
+// Shift+arrows or the mouse select, Ctrl+C/X/V copy, cut and paste, Ctrl+_ undoes and Ctrl+Y redoes.
 //   q / Esc  quit (unless a widget uses the key)
 package main
 
@@ -28,7 +29,7 @@ main :: proc() {
 		ui := hnoss.ui(f, events)
 		area := hnoss.inset(f.area, 1)
 		footer := hnoss.cut_bottom(&area, 1)
-		hnoss.label(ui, footer, "[dim]Tab focus · Enter submit · Esc quit[/]")
+		hnoss.label(ui, footer, "[dim]Tab focus · Enter submit · Shift+←→ select · Ctrl+C/X/V · Ctrl+_ undo · Ctrl+Y redo · Esc quit[/]")
 		hnoss.focus_order(ui, {&name, &pass})
 		rows := hnoss.split(area, .Vertical, [?]hnoss.Size{3, 3, hnoss.fill()}, gap = 1)
 		f1 := hnoss.box(ui, rows[0], "Name", {focused = hnoss.focused(ui, &name)})

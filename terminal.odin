@@ -233,6 +233,7 @@ deinit :: proc(t: ^Terminal) {
 	// The images of the main screen would outlive the program.
 	widgets.images_delete(&t.widget_memory.images, &t.backend.out)
 	widgets.images_destroy(&t.widget_memory.images)
+	delete(t.widget_memory.clipboard)
 	input.parser_destroy(&t.parser)
 	for &b in t.buffers {
 		buffer.destroy(&b)
@@ -269,6 +270,10 @@ end_frame :: proc(t: ^Terminal) -> Error {
 	if t.frame.ui != nil {
 		widgets.end(t.frame.ui)
 		t.frame.ui = nil
+	}
+	if t.widget_memory.copied {
+		t.widget_memory.copied = false
+		set_clipboard(t, string(t.widget_memory.clipboard[:]))
 	}
 	back := &t.buffers[t.current]
 	front := &t.buffers[1 - t.current]

@@ -1,7 +1,6 @@
 package widgets
 
 import "core:fmt"
-import "core:unicode"
 import "core:unicode/utf8"
 import "../buffer"
 import "../input"
@@ -31,10 +30,10 @@ List_Options :: struct {
 //
 // With `opts.filter`, printable keys and paste build a query instead (so j
 // and k type), Backspace and Ctrl+U edit it and Esc clears it; Backspace
-// and Esc on an empty query are left to the app. Only the items that
-// contain the query, or its characters in order, ignoring case, are shown,
-// with the matched characters in theme.match, and the query on the bottom
-// row. `state.selected` stays an index into `items`: a selection the query
+// and Esc on an empty query are left to the app. Only the items that have
+// the query's characters in order, ignoring case (see fuzzy_score), are
+// shown, in their order, with the best scoring match of each in
+// theme.match, and the query on the bottom row. `state.selected` stays an index into `items`: a selection the query
 // hides moves to the next match. With no matches, Enter does nothing.
 // Markup items are matched as written, tags included, and not highlighted.
 list :: proc(ui: ^Ui, area: Rect, items: []string, state: ^List_State, opts := List_Options{}) -> (changed: bool) {
@@ -213,63 +212,21 @@ position_of :: proc(shown: []int, idx: int) -> int {
 	return 0
 }
 
-// Case-insensitive match of `query` in `s`: as a substring if it is one,
-// else its characters in order. Characters are compared by the first rune
-// of each grapheme of `s`. On a match, `hits` (len(s) bytes, if given) is
-// set true over the matched graphemes.
+// Whether `query` fuzzy-matches `s` (see fuzzy_score). On a match, `hits`
+// (len(s) bytes, if given) is set true over the matched graphemes.
 @(private)
 fuzzy_match :: proc(s, query: string, hits: []bool = nil) -> bool {
-	if query == "" {
-		return true
+	if hits == nil {
+		_, ok := fuzzy_score(s, query)
+		return ok
 	}
-	for start := s; len(start) > 0; {
-		if n, ok := match_prefix(start, query); ok {
-			at := len(s) - len(start)
-			if hits != nil {
-				for i in at ..< at + n { hits[i] = true }
-			}
-			return true
-		}
-		_, _, rest := text.next_grapheme(start)
-		start = rest
+	at := make([dynamic]int, 0, len(query), context.temp_allocator)
+	_, ok := fuzzy_score(s, query, &at)
+	for p in at {
+		cluster, _, _ := text.next_grapheme(s[p:])
+		for i in p ..< p + len(cluster) { hits[i] = true }
 	}
-	q := query
-	for rest := s; len(rest) > 0 && len(q) > 0; {
-		cluster, _, r := text.next_grapheme(rest)
-		qr, qn := utf8.decode_rune_in_string(q)
-		if same_char(cluster, qr) {
-			q = q[qn:]
-			if hits != nil {
-				at := len(s) - len(rest)
-				for i in at ..< at + len(cluster) { hits[i] = true }
-			}
-		}
-		rest = r
-	}
-	if len(q) > 0 && hits != nil {
-		for &h in hits { h = false }
-	}
-	return len(q) == 0
-}
-
-// Whether `s` starts with `query`; `n` is the bytes of `s` it covers.
-@(private)
-match_prefix :: proc(s, query: string) -> (n: int, ok: bool) {
-	rest, q := s, query
-	for len(q) > 0 {
-		if len(rest) == 0 { return 0, false }
-		cluster, _, r := text.next_grapheme(rest)
-		qr, qn := utf8.decode_rune_in_string(q)
-		if !same_char(cluster, qr) { return 0, false }
-		rest, q = r, q[qn:]
-	}
-	return len(s) - len(rest), true
-}
-
-@(private)
-same_char :: proc(cluster: string, r: rune) -> bool {
-	c, _ := utf8.decode_rune_in_string(cluster)
-	return unicode.to_lower(c) == unicode.to_lower(r)
+	return ok
 }
 
 // Draws the items from `offset` down `body`, the `selected` one filled
