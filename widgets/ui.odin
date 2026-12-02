@@ -71,6 +71,7 @@ Memory :: struct {
 	animating: bool, // something drawn last frame is still moving (see `tween`)
 	clipboard: [dynamic]u8, // what was copied last (see copy_to_clipboard)
 	copied:    bool,        // ...this frame: the Terminal sends it with OSC 52
+	frame:     u64,         // counts the frames: `begin` adds one
 }
 
 // A modal darkening what is behind it.
@@ -119,6 +120,7 @@ begin :: proc(buf: ^buffer.Buffer, events: []input.Event, mem: ^Memory, cursor: 
 		theme   = theme,
 		now     = time.tick_now(),
 	}
+	mem.frame += 1
 	track_pointer(&mem.pointer, events)
 	tooltip_events(ui, events)
 	// Toasts are drawn over everything, so they get the mouse first.

@@ -52,6 +52,7 @@
 	<a href="#button">button</a>
 	<a href="#select">select</a>
 	<a href="#slider">slider · number_input</a>
+	<a href="#form">form validation</a>
 	<h4>Overlays</h4>
 	<a href="#modal">modal</a>
 	<a href="#toast">toast</a>
@@ -74,6 +75,7 @@
 <tr><th>Box_Options</th><th></th></tr>
 <tr><td><code>border</code></td><td><code>.Plain .Rounded .Double .Thick .None</code> (default: <code>theme.border_kind</code>)</td></tr>
 <tr><td><code>focused</code></td><td>draw with <code>theme.border_focused</code></td></tr>
+<tr><td><code>invalid</code></td><td>patch <code>theme.invalid</code> over the border: the field failed its check (see <a href="#form">form validation</a>)</td></tr>
 <tr><td><code>align</code></td><td>title alignment</td></tr>
 <tr><td><code>style</code> · <code>fill</code></td><td>extra border style · blank the inside with this style first</td></tr>
 </table>
@@ -470,6 +472,38 @@ hnoss.slider(ui, row1, &amp;volume, 0, 100, {step = 5, show_value = <span class=
     reprice(int(guests.value))
 }</code></pre>
 <p>Theme: slider <code>accent</code> (filled part), <code>muted</code> (the rest), <code>selected</code> (the knob while focused); number <code>input</code>, <code>muted</code> for the buttons.</p>
+</div>
+
+<h2 id="form">form validation</h2>
+<div class="widget">
+<div class="sig">form_field :: proc(ui: ^Ui, form: ^Form, area: Rect, id: rawptr) -&gt; (field: Rect, invalid: bool)
+form_check :: proc(ui: ^Ui, form: ^Form, id: rawptr, error: string)
+form_submit :: proc(ui: ^Ui, form: ^Form) -&gt; bool</div>
+<p>A <code>Form</code> shows the errors of a group of fields at the right time. A check is plain code that returns a message, or <code>""</code> when the value is fine. Around each field's widget: <b>form_field</b> lays it out, keeping the last row of <code>area</code> for its message, and says whether it should be drawn as invalid (pass that to <code>box</code>'s <code>invalid</code>, or color a label); <b>form_check</b>, after the widget has taken this frame's input, records the check and draws the message under the field. A message shows once the field has been focused and left, or after <b>form_submit</b>, which returns <code>true</code> when every field is valid and otherwise focuses the first invalid one. The id is the widget's state pointer, so any widget can be checked: an <code>input</code>, a <code>slider</code>'s <code>^f64</code>, a <code>select</code>.</p>
+<table class="ref">
+<tr><th>Checks</th><th></th></tr>
+<tr><td><code>check_required(s)</code></td><td>fails on an empty or blank string</td></tr>
+<tr><td><code>check_length(s, min_len, max_len = 0)</code></td><td>characters (graphemes); <code>max_len</code> 0: no limit</td></tr>
+<tr><td><code>check_range(v, lo, hi)</code></td><td>for a slider, a number_input, a parsed value</td></tr>
+<tr><td><code>check_pattern(s, pattern)</code></td><td>the whole value matches a <code>core:text/regex</code> pattern; <code>""</code> passes</td></tr>
+<tr><td><code>check_selected(&amp;state, placeholder = 0)</code></td><td>a select is not on its "Choose…" item</td></tr>
+<tr><td><code>check(ok, message)</code> · <code>first_error(..)</code></td><td>a custom condition · the first failing of several checks</td></tr>
+</table>
+<p>Each takes a <code>message</code> to use instead of its own. Helpers: <code>form_error</code> (the first error, e.g. for a toast), <code>form_reset</code> (hide the errors again, after saving), <code>form_destroy</code>.</p>
+<pre><code>form: hnoss.Form
+<span class="k">defer</span> hnoss.form_destroy(&amp;form)
+...
+row, bad := hnoss.form_field(ui, &amp;form, rows[0], &amp;mail)
+inner := hnoss.box(ui, row, <span class="s">"Email"</span>, {focused = hnoss.focused(ui, &amp;mail), invalid = bad})
+hnoss.input(ui, inner, &amp;mail)
+hnoss.form_check(ui, &amp;form, &amp;mail, hnoss.first_error(
+    hnoss.check_required(hnoss.input_text(&amp;mail)),
+    hnoss.check_pattern(hnoss.input_text(&amp;mail), <span class="s">`[^@ ]+@[^@ ]+`</span>, <span class="s">"Not an email address"</span>)))
+...
+<span class="k">if</span> hnoss.button(ui, r, <span class="s">"Save"</span>, &amp;save) &amp;&amp; hnoss.form_submit(ui, &amp;form) {
+    save_user()
+}</code></pre>
+<p>Theme: <code>error</code> (the message), <code>invalid</code> (patched over an invalid box's border). When an edit changes whether a field is shown as invalid, <code>form_check</code> asks for another frame through <code>hnoss.timeout</code>.</p>
 </div>
 
 <h2 id="modal">modal</h2>
