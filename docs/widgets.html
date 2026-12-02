@@ -55,6 +55,7 @@
 	<a href="#form">form validation</a>
 	<h4>Overlays</h4>
 	<a href="#modal">modal</a>
+	<a href="#palette">palette</a>
 	<a href="#toast">toast</a>
 	<a href="#tooltip">tooltip</a>
 	<h4>Help</h4>
@@ -158,7 +159,7 @@ hnoss.log_view(ui, inner, &amp;logs, {markup = <span class="k">true</span>, scro
 <p>A selectable, scrolling list. Returns <code>true</code> when the selection changed; <code>state.activated</code> is set for the frame <kbd>Enter</kbd> is pressed.</p>
 <img src="gallery/list.svg" alt="list">
 <p class="keys">Keys (focused): <kbd>↑</kbd><kbd>↓</kbd> or <kbd>k</kbd><kbd>j</kbd>, <kbd>PgUp</kbd> <kbd>PgDn</kbd> <kbd>Home</kbd> <kbd>End</kbd>, <kbd>Enter</kbd> or a double click · click selects, wheel scrolls the view.</p>
-<p>With <code>filter = true</code>, typing narrows the list: printable keys and paste build a query (so <kbd>j</kbd> and <kbd>k</kbd> type too), <kbd>Backspace</kbd> and <kbd>Ctrl</kbd>+<kbd>U</kbd> edit it, <kbd>Esc</kbd> clears it. On an empty query <kbd>Esc</kbd> and <kbd>Backspace</kbd> are left to the app. An item matches when it contains the query, or its characters in order, ignoring case; the matched characters are drawn in <code>theme.match</code> and the query with a match count on the bottom row. <code>state.selected</code> stays an index into <code>items</code>, so <code>items[state.selected]</code> is always the item on screen; when the query hides it, it moves to the next match. Read or set the query with <code>list_query</code> / <code>list_set_query</code>.</p>
+<p>With <code>filter = true</code>, typing narrows the list: printable keys and paste build a query (so <kbd>j</kbd> and <kbd>k</kbd> type too), <kbd>Backspace</kbd> and <kbd>Ctrl</kbd>+<kbd>U</kbd> edit it, <kbd>Esc</kbd> clears it. On an empty query <kbd>Esc</kbd> and <kbd>Backspace</kbd> are left to the app. An item matches when it has the query's characters in order, ignoring case (<a href="#palette"><code>fuzzy_score</code></a>), and items keep their order; the matched characters are drawn in <code>theme.match</code> and the query with a match count on the bottom row. <code>state.selected</code> stays an index into <code>items</code>, so <code>items[state.selected]</code> is always the item on screen; when the query hides it, it moves to the next match. Read or set the query with <code>list_query</code> / <code>list_set_query</code>.</p>
 <img src="widgets/list_filter.svg" alt="list with a filter">
 <pre><code>hnoss.list(ui, inner, cities, &amp;st, {filter = true})</code></pre>
 <table class="ref">
@@ -521,6 +522,30 @@ hnoss.form_check(ui, &amp;form, &amp;mail, hnoss.first_error(
     <span class="k">if</span> hnoss.button(ui, cols[1], <span class="s">"Delete"</span>, &amp;ok)     { remove(); confirm = <span class="k">false</span> }
 }</code></pre>
 <p>Theme: <code>modal</code> for the inside; the border uses <code>border_focused</code>.</p>
+</div>
+
+<h2 id="palette">palette</h2>
+<div class="widget">
+<div class="sig">palette :: proc(ui: ^Ui, items: []string, state: ^Palette_State, opts := Palette_Options{}) -&gt; (chosen: int, ok: bool)
+fuzzy_score :: proc(s, query: string, positions: ^[dynamic]int = nil) -&gt; (score: int, ok: bool)</div>
+<p>A command palette: a <a href="#modal">modal</a> search box near the top of the frame over a list of commands. Typing ranks the commands by <code>fuzzy_score</code> as you go (in their own order while the query is empty) and the box shrinks to the matches; the matched characters are drawn in <code>theme.match</code>. Open it with <code>palette_open</code>, which focuses it and gives the focus back when it closes, and draw it last. It returns the index into <code>items</code> of the command run this frame; the frame that closes it doesn't draw it.</p>
+<p class="keys">Typing and the <a href="#input">input</a>'s editing keys · <kbd>↑</kbd> <kbd>↓</kbd> (<kbd>Ctrl</kbd>+<kbd>P</kbd>/<kbd>N</kbd>) <kbd>PgUp</kbd> <kbd>PgDn</kbd> move · <kbd>Enter</kbd> or a click runs · <kbd>Esc</kbd> or a click outside closes · wheel scrolls.</p>
+<table class="ref">
+<tr><th>Palette_Options</th><th></th></tr>
+<tr><td><code>title</code> · <code>placeholder</code></td><td>markup on the border (default <code>"Commands"</code>) · in the empty query</td></tr>
+<tr><td><code>hints</code></td><td>parallel to <code>items</code>, drawn on the right in <code>muted</code>: key bindings</td></tr>
+<tr><td><code>width</code> · <code>max_rows</code></td><td>of the box (default 60) · matches shown at once (default 10)</td></tr>
+</table>
+<pre><code>commands := []string{<span class="s">"Open File"</span>, <span class="s">"Save File"</span>, <span class="s">"Toggle Sidebar"</span>}
+pal: hnoss.Palette_State
+<span class="k">defer</span> hnoss.palette_destroy(&amp;pal)
+...
+<span class="k">if</span> i, ok := hnoss.palette(ui, commands, &amp;pal); ok { run(i) }
+<span class="k">for</span> ev <span class="k">in</span> hnoss.unhandled(ui) {
+    <span class="k">if</span> hnoss.is_char(ev, <span class="s">'p'</span>, {.Ctrl}) { hnoss.palette_open(ui, &amp;pal) }
+}</code></pre>
+<p><b>fuzzy_score</b> is the matcher on its own, also used by the <a href="#list">list</a>'s filter: the query's characters must appear in order, ignoring case. Every matched character scores <code>FUZZY_MATCH</code>, more at the start of the text (<code>FUZZY_START</code>), of a word (<code>FUZZY_WORD_START</code>: after a space or <code>- _ / . :</code>, or a camelCase step) or right after the previous match (<code>FUZZY_CONSECUTIVE</code>); each character skipped between two matches costs <code>FUZZY_GAP</code>. The best scoring way to match is taken, and <code>positions</code> gets the byte offsets of its characters, to highlight them.</p>
+<p>Theme: the modal's, <code>selected</code> (the highlighted command), <code>match</code>, <code>muted</code> (hints, the count), <code>hover</code>.</p>
 </div>
 
 <h2 id="toast">toast</h2>

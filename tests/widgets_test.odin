@@ -2982,3 +2982,132 @@ widget_box_invalid :: proc(t: ^testing.T) {
 	#  #
 	####`)
 }
+
+@(test)
+fuzzy_score_ranks_and_positions :: proc(t: ^testing.T) {
+	_, ok := widgets.fuzzy_score("Git: Commit", "")
+	testing.expect(t, ok)
+	_, ok = widgets.fuzzy_score("Git: Commit", "xyz")
+	testing.expect(t, !ok)
+	_, ok = widgets.fuzzy_score("ab", "abc")
+	testing.expect(t, !ok)
+
+	// Word starts beat letters in the middle of a word.
+	pos := make([dynamic]int, context.temp_allocator)
+	_, ok = widgets.fuzzy_score("git commit", "gc", &pos)
+	testing.expect(t, ok)
+	testing.expect_value(t, len(pos), 2)
+	testing.expect_value(t, pos[0], 0)
+	testing.expect_value(t, pos[1], 4)
+
+	// A run beats scattered letters, even when the scattered ones come first.
+	clear(&pos)
+	_, ok = widgets.fuzzy_score("a_b_c abc", "abc", &pos)
+	testing.expect(t, ok)
+	testing.expect_value(t, pos[0], 0) // three word starts: a, b, c
+	clear(&pos)
+	_, ok = widgets.fuzzy_score("xaxbxc abc", "abc", &pos)
+	testing.expect_value(t, pos[0], 7)
+	testing.expect_value(t, pos[2], 9)
+
+	// Case is ignored, camelCase steps are word starts, positions are bytes.
+	clear(&pos)
+	_, ok = widgets.fuzzy_score("Şəki openFile", "şof", &pos)
+	testing.expect(t, ok)
+	testing.expect_value(t, pos[0], 0)
+	testing.expect_value(t, pos[1], 7)  // Ş and ə are two bytes each
+	testing.expect_value(t, pos[2], 11)
+
+	a, _ := widgets.fuzzy_score("Open Recent File", "orf")
+	b, _ := widgets.fuzzy_score("Format Document", "orf")
+	testing.expect(t, a > b)
+	c, _ := widgets.fuzzy_score("Toggle Sidebar", "tog")
+	d, _ := widgets.fuzzy_score("Tab: Open Git", "tog")
+	testing.expect(t, c > d)
+}
+
+@(test)
+widget_palette :: proc(t: ^testing.T) {
+	hs := harness(30, 10)
+	commands := []string{"Open File", "Save File", "Toggle Sidebar", "Go to Line", "Quit"}
+	hints := []string{"Ctrl+O", "Ctrl+S", "", "Ctrl+G", "Ctrl+Q"}
+	pal: widgets.Palette_State
+	defer widgets.palette_destroy(&pal)
+	app: int
+	ui := frame(hs)
+	widgets.focus(ui, &app)
+
+	// Closed: nothing drawn, nothing taken.
+	_, ok := widgets.palette(ui, commands, &pal)
+	testing.expect(t, !ok)
+	widgets.palette_open(ui, &pal)
+	testing.expect_value(t, hs.mem.focus, rawptr(&pal.query))
+
+	ui = frame(hs)
+	widgets.palette(ui, commands, &pal, {width = 26, max_rows = 3, hints = hints})
+	expect_screen(t, &hs.buf, `
+	                              
+	  ╭ Commands ──────────────╮  
+	  │Type a command…         │  
+	  │────────────────────5/5─│  
+	  │ Open File        Ctrl+O│  
+	  │ Save File        Ctrl+S│  
+	  │ Toggle Sidebar         │  
+	  ╰────────────────────────╯  
+	                              
+	                              `)
+
+	// Typing narrows and ranks.
+	ui = frame(hs, ch('f'), ch('i'))
+	widgets.palette(ui, commands, &pal, {width = 26, max_rows = 3})
+	expect_screen(t, &hs.buf, `
+	                              
+	  ╭ Commands ──────────────╮  
+	  │fi                      │  
+	  │────────────────────2/5─│  
+	  │ Open File              │  
+	  │ Save File              │  
+	  ╰────────────────────────╯  
+	                              
+	                              
+	                              `)
+	expect_style(t, &hs.buf, style.patch(widgets.DEFAULT_THEME.selected, widgets.DEFAULT_THEME.match), `
+	                              
+	                              
+	                              
+	                              
+	         ##                   
+	                              
+	                              
+	                              
+	                              
+	                              `)
+
+	// ↓ Enter runs the second match, closes and gives the focus back.
+	ui = frame(hs, key(.Down), key(.Enter))
+	i: int
+	i, ok = widgets.palette(ui, commands, &pal)
+	testing.expect(t, ok)
+	testing.expect_value(t, i, 1)
+	testing.expect(t, !pal.open)
+	testing.expect_value(t, hs.mem.focus, rawptr(&app))
+	testing.expect_value(t, strings.trim_space(strings.join(screen_rows(&hs.buf), "", context.temp_allocator)), "") // not drawn as it closes
+
+	// Esc closes without running; so does a click outside.
+	widgets.palette_open(ui, &pal)
+	ui = frame(hs)
+	widgets.palette(ui, commands, &pal)
+	ui = frame(hs, key(.Esc))
+	_, ok = widgets.palette(ui, commands, &pal)
+	testing.expect(t, !ok && !pal.open)
+	testing.expect_value(t, hs.mem.focus, rawptr(&app))
+
+	// A click on a row runs it.
+	widgets.palette_open(ui, &pal)
+	ui = frame(hs)
+	widgets.palette(ui, commands, &pal, {width = 26, max_rows = 3})
+	ui = frame(hs, click(5, 5))
+	i, ok = widgets.palette(ui, commands, &pal, {width = 26, max_rows = 3})
+	testing.expect(t, ok)
+	testing.expect_value(t, i, 1)
+}
