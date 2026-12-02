@@ -3113,6 +3113,97 @@ widget_palette :: proc(t: ^testing.T) {
 }
 
 @(test)
+widget_table_sort :: proc(t: ^testing.T) {
+	hs := harness(16, 4)
+	cols := []widgets.Column{{title = "City", width = layout.fill()}, {title = "Pop", width = 6, align = .Right}}
+	rows := [][]string{{"Şəki", "68"}, {"bakı", "2300"}, {"Gəncə", "335"}}
+	st: widgets.Table_State
+	st.selected = 1 // bakı
+	ui := frame(hs)
+	widgets.focus(ui, &st)
+
+	// A click on "Pop" sorts by it, ascending, as numbers.
+	ui = frame(hs, click(14, 0))
+	widgets.table(ui, ui.area, cols, rows, &st, {sortable = true})
+	testing.expect(t, st.sorted)
+	testing.expect_value(t, st.sort.? or_else -1, 1)
+	widgets.table_sort(rows, &st)
+	testing.expect(t, !st.sorted)
+	testing.expect_value(t, rows[0][0], "Şəki")
+	testing.expect_value(t, rows[2][0], "bakı")
+	testing.expect_value(t, st.selected, 2) // still bakı
+
+	ui = frame(hs)
+	widgets.table(ui, ui.area, cols, rows, &st, {sortable = true})
+	expect_screen(t, &hs.buf, `
+	City      ▲  Pop
+	Şəki          68
+	Gəncə        335
+	bakı        2300`)
+
+	// Again: descending. < moves to City (ascending, ignoring case), I reverses.
+	ui = frame(hs, click(14, 0))
+	widgets.table(ui, ui.area, cols, rows, &st, {sortable = true})
+	widgets.table_sort(rows, &st)
+	testing.expect_value(t, rows[0][0], "bakı")
+	ui = frame(hs, ch('<'))
+	widgets.table(ui, ui.area, cols, rows, &st, {sortable = true})
+	widgets.table_sort(rows, &st)
+	testing.expect_value(t, rows[0][0], "bakı")
+	testing.expect_value(t, rows[1][0], "Gəncə")
+	ui = frame(hs, ch('I'))
+	widgets.table(ui, ui.area, cols, rows, &st, {sortable = true})
+	widgets.table_sort(rows, &st)
+	testing.expect_value(t, rows[0][0], "Şəki")
+	ui = frame(hs)
+	widgets.table(ui, ui.area, cols, rows, &st, {sortable = true})
+	expect_screen(t, &hs.buf, `
+	City    ▼    Pop
+	Şəki          68
+	Gəncə        335
+	bakı        2300`)
+}
+
+@(test)
+widget_table_scroll_sideways :: proc(t: ^testing.T) {
+	hs := harness(12, 4)
+	cols := []widgets.Column{{title = "ID", width = 2}, {title = "Name", width = 5}, {title = "City", width = 5}, {title = "Note", width = layout.fill(), min_width = 4}}
+	rows := [][]string{{"1", "Ayla", "Bakı", "hi"}, {"2", "Tural", "Quba", "yo"}}
+	st: widgets.Table_State
+	ui := frame(hs)
+	widgets.focus(ui, &st)
+	opts := widgets.Table_Options{frozen = 1, hscrollbar = true}
+	widgets.table(ui, ui.area, cols, rows, &st, opts)
+	expect_screen(t, &hs.buf, `
+	ID Name  Cit
+	1  Ayla  Bak
+	2  Tural Qub
+	   ━━━━━────`)
+
+	// → scrolls the columns after the frozen ID (Name is cut on the left,
+	// under it); ← is used, not left to the app.
+	ui = frame(hs, key(.Right))
+	widgets.table(ui, ui.area, cols, rows, &st, opts)
+	testing.expect_value(t, st.scroll_x, 4)
+	expect_screen(t, &hs.buf, `
+	ID   City  N
+	1    Bakı  h
+	2  l Quba  y
+	   ──━━━━━──`)
+	ui = frame(hs, key(.Right), key(.Left), key(.Left), key(.Left))
+	widgets.table(ui, ui.area, cols, rows, &st, opts)
+	testing.expect_value(t, st.scroll_x, 0)
+	testing.expect_value(t, len(widgets.unhandled(ui)), 0)
+
+	// When everything fits, ← → are the app's.
+	hs2 := harness(30, 3)
+	ui = frame(hs2, key(.Right))
+	widgets.focus(ui, &st)
+	widgets.table(ui, ui.area, cols, rows, &st, opts)
+	testing.expect_value(t, len(widgets.unhandled(ui)), 1)
+}
+
+@(test)
 widget_code_view :: proc(t: ^testing.T) {
 	hs := harness(24, 4)
 	src := "package main\n\n/* a\n   b */ x := 42 // hi\ns := \"if\"\n\tif x {}\n"
