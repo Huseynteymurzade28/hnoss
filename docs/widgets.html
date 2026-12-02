@@ -53,8 +53,10 @@
 	<a href="#button">button</a>
 	<a href="#select">select</a>
 	<a href="#slider">slider · number_input</a>
+	<a href="#form">form validation</a>
 	<h4>Overlays</h4>
 	<a href="#modal">modal</a>
+	<a href="#palette">palette</a>
 	<a href="#toast">toast</a>
 	<a href="#tooltip">tooltip</a>
 	<h4>Help</h4>
@@ -75,6 +77,7 @@
 <tr><th>Box_Options</th><th></th></tr>
 <tr><td><code>border</code></td><td><code>.Plain .Rounded .Double .Thick .None</code> (default: <code>theme.border_kind</code>)</td></tr>
 <tr><td><code>focused</code></td><td>draw with <code>theme.border_focused</code></td></tr>
+<tr><td><code>invalid</code></td><td>patch <code>theme.invalid</code> over the border: the field failed its check (see <a href="#form">form validation</a>)</td></tr>
 <tr><td><code>align</code></td><td>title alignment</td></tr>
 <tr><td><code>style</code> · <code>fill</code></td><td>extra border style · blank the inside with this style first</td></tr>
 </table>
@@ -183,7 +186,7 @@ hnoss.code_view(ui, inner, script, &amp;st2, {language = &amp;lua})</code></pre>
 <p>A selectable, scrolling list. Returns <code>true</code> when the selection changed; <code>state.activated</code> is set for the frame <kbd>Enter</kbd> is pressed.</p>
 <img src="gallery/list.svg" alt="list">
 <p class="keys">Keys (focused): <kbd>↑</kbd><kbd>↓</kbd> or <kbd>k</kbd><kbd>j</kbd>, <kbd>PgUp</kbd> <kbd>PgDn</kbd> <kbd>Home</kbd> <kbd>End</kbd>, <kbd>Enter</kbd> or a double click · click selects, wheel scrolls the view.</p>
-<p>With <code>filter = true</code>, typing narrows the list: printable keys and paste build a query (so <kbd>j</kbd> and <kbd>k</kbd> type too), <kbd>Backspace</kbd> and <kbd>Ctrl</kbd>+<kbd>U</kbd> edit it, <kbd>Esc</kbd> clears it. On an empty query <kbd>Esc</kbd> and <kbd>Backspace</kbd> are left to the app. An item matches when it contains the query, or its characters in order, ignoring case; the matched characters are drawn in <code>theme.match</code> and the query with a match count on the bottom row. <code>state.selected</code> stays an index into <code>items</code>, so <code>items[state.selected]</code> is always the item on screen; when the query hides it, it moves to the next match. Read or set the query with <code>list_query</code> / <code>list_set_query</code>.</p>
+<p>With <code>filter = true</code>, typing narrows the list: printable keys and paste build a query (so <kbd>j</kbd> and <kbd>k</kbd> type too), <kbd>Backspace</kbd> and <kbd>Ctrl</kbd>+<kbd>U</kbd> edit it, <kbd>Esc</kbd> clears it. On an empty query <kbd>Esc</kbd> and <kbd>Backspace</kbd> are left to the app. An item matches when it has the query's characters in order, ignoring case (<a href="#palette"><code>fuzzy_score</code></a>), and items keep their order; the matched characters are drawn in <code>theme.match</code> and the query with a match count on the bottom row. <code>state.selected</code> stays an index into <code>items</code>, so <code>items[state.selected]</code> is always the item on screen; when the query hides it, it moves to the next match. Read or set the query with <code>list_query</code> / <code>list_set_query</code>.</p>
 <img src="widgets/list_filter.svg" alt="list with a filter">
 <pre><code>hnoss.list(ui, inner, cities, &amp;st, {filter = true})</code></pre>
 <table class="ref">
@@ -387,24 +390,32 @@ hnoss.canvas_draw(ui, &amp;c)</code></pre>
 <tr><th>Keys</th><th></th></tr>
 <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd> <kbd>Ctrl</kbd>+<kbd>A</kbd>/<kbd>E</kbd></td><td>move</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>←</kbd>/<kbd>→</kbd> · <kbd>Alt</kbd>+<kbd>B</kbd>/<kbd>F</kbd></td><td>move by word</td></tr>
-<tr><td><kbd>Backspace</kbd> <kbd>Delete</kbd> <kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>delete a character</td></tr>
+<tr><td><kbd>Shift</kbd> + any move</td><td>select</td></tr>
+<tr><td><kbd>Backspace</kbd> <kbd>Delete</kbd> <kbd>Ctrl</kbd>+<kbd>D</kbd></td><td>delete a character, or the selection</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>W</kbd> · <kbd>Alt</kbd>+<kbd>Backspace</kbd></td><td>delete the previous word</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>U</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>delete to start / to end</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd></td><td>copy / cut / paste the selection (see below)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> · <kbd>Ctrl</kbd>+<kbd>_</kbd></td><td>undo (<kbd>Ctrl</kbd>+<kbd>Z</kbd> reaches the field only without <code>.Ctrl_Z_Suspends</code>)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Y</kbd> · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>redo</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>drop the selection</td></tr>
 <tr><td><kbd>Enter</kbd></td><td>sets <code>state.submitted</code> for this frame</td></tr>
-<tr><td>paste</td><td>inserted with newlines turned into spaces</td></tr>
+<tr><td>paste</td><td>inserted with newlines turned into spaces, over the selection</td></tr>
+<tr><td>mouse</td><td>click places the cursor, drag selects, double click a word, triple click all, <kbd>Shift</kbd>+click extends</td></tr>
 </table>
+<p>Typing replaces the selection. A word typed and the spaces after it undo as one step, so does a run of <kbd>Backspace</kbd>es; a field keeps <code>UNDO_LIMIT</code> steps. <kbd>Ctrl</kbd>+<kbd>C</kbd>, <kbd>Ctrl</kbd>+<kbd>X</kbd> and <kbd>Esc</kbd> are left to your app when nothing is selected, and <kbd>Ctrl</kbd>+<kbd>V</kbd> when nothing was copied and undo / redo when there is nothing to undo or redo, so <code>Ctrl+C</code> to quit keeps working.</p>
+<p>Copying puts the text on the system clipboard with OSC 52 (sent by <code>end_frame</code>, it works over SSH) and keeps a copy for <kbd>Ctrl</kbd>+<kbd>V</kbd>, since most terminals don't let programs read their clipboard; the terminal's own paste (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>) arrives as a paste event as before. A masked field never copies. Your own widgets can use <code>copy_to_clipboard(ui, text)</code> and <code>clipboard_text(ui)</code> the same way.</p>
 <pre><code>search: hnoss.Input_State
 <span class="k">defer</span> hnoss.input_destroy(&amp;search)
 <span class="k">if</span> hnoss.input(ui, field, &amp;search, {placeholder = <span class="s">"filter…"</span>}) {
     filter(hnoss.input_text(&amp;search))
 }</code></pre>
-<p>Options: <code>placeholder</code>, <code>mask</code> (e.g. <code>"•"</code> for passwords). Helpers: <code>input_text</code>, <code>input_set</code>, <code>input_destroy</code>.</p>
+<p>Options: <code>placeholder</code>, <code>mask</code> (e.g. <code>"•"</code> for passwords). Helpers: <code>input_text</code>, <code>input_set</code> (drops the selection and the undo history), <code>input_destroy</code>, <code>input_selection</code>, <code>input_select_all</code>, <code>input_undo</code>, <code>input_redo</code>, <code>input_clear_history</code>.</p>
 </div>
 
 <h2 id="text_area">text_area</h2>
 <div class="widget">
 <div class="sig">text_area :: proc(ui: ^Ui, area: Rect, state: ^Input_State, opts := Text_Area_Options{}) -&gt; (changed: bool)</div>
-<p>A multi-line text field, word-wrapped to the width of <code>area</code>. It edits the same <code>Input_State</code> as <code>input</code>, so <code>input_text</code>, <code>input_set</code> and <code>input_destroy</code> work on it and every key of the single-line field does too; <code>state.scroll</code> is the first visible row. It scrolls to keep the caret visible and shows the terminal cursor there.</p>
+<p>A multi-line text field, word-wrapped to the width of <code>area</code>. It edits the same <code>Input_State</code> as <code>input</code>, so <code>input_text</code>, <code>input_set</code> and <code>input_destroy</code> work on it and every key of the single-line field does too, with selection, undo and the clipboard (<kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> selects by row, a triple click selects the line); <code>state.scroll</code> is the first visible row. It scrolls to keep the caret visible and shows the terminal cursor there.</p>
 <img src="widgets/text_area.svg" alt="text_area">
 <table class="ref">
 <tr><th>Keys (besides <a href="#input">input</a>'s)</th><th></th></tr>
@@ -491,6 +502,38 @@ hnoss.slider(ui, row1, &amp;volume, 0, 100, {step = 5, show_value = <span class=
 <p>Theme: slider <code>accent</code> (filled part), <code>muted</code> (the rest), <code>selected</code> (the knob while focused); number <code>input</code>, <code>muted</code> for the buttons.</p>
 </div>
 
+<h2 id="form">form validation</h2>
+<div class="widget">
+<div class="sig">form_field :: proc(ui: ^Ui, form: ^Form, area: Rect, id: rawptr) -&gt; (field: Rect, invalid: bool)
+form_check :: proc(ui: ^Ui, form: ^Form, id: rawptr, error: string)
+form_submit :: proc(ui: ^Ui, form: ^Form) -&gt; bool</div>
+<p>A <code>Form</code> shows the errors of a group of fields at the right time. A check is plain code that returns a message, or <code>""</code> when the value is fine. Around each field's widget: <b>form_field</b> lays it out, keeping the last row of <code>area</code> for its message, and says whether it should be drawn as invalid (pass that to <code>box</code>'s <code>invalid</code>, or color a label); <b>form_check</b>, after the widget has taken this frame's input, records the check and draws the message under the field. A message shows once the field has been focused and left, or after <b>form_submit</b>, which returns <code>true</code> when every field is valid and otherwise focuses the first invalid one. The id is the widget's state pointer, so any widget can be checked: an <code>input</code>, a <code>slider</code>'s <code>^f64</code>, a <code>select</code>.</p>
+<table class="ref">
+<tr><th>Checks</th><th></th></tr>
+<tr><td><code>check_required(s)</code></td><td>fails on an empty or blank string</td></tr>
+<tr><td><code>check_length(s, min_len, max_len = 0)</code></td><td>characters (graphemes); <code>max_len</code> 0: no limit</td></tr>
+<tr><td><code>check_range(v, lo, hi)</code></td><td>for a slider, a number_input, a parsed value</td></tr>
+<tr><td><code>check_pattern(s, pattern)</code></td><td>the whole value matches a <code>core:text/regex</code> pattern; <code>""</code> passes</td></tr>
+<tr><td><code>check_selected(&amp;state, placeholder = 0)</code></td><td>a select is not on its "Choose…" item</td></tr>
+<tr><td><code>check(ok, message)</code> · <code>first_error(..)</code></td><td>a custom condition · the first failing of several checks</td></tr>
+</table>
+<p>Each takes a <code>message</code> to use instead of its own. Helpers: <code>form_error</code> (the first error, e.g. for a toast), <code>form_reset</code> (hide the errors again, after saving), <code>form_destroy</code>.</p>
+<pre><code>form: hnoss.Form
+<span class="k">defer</span> hnoss.form_destroy(&amp;form)
+...
+row, bad := hnoss.form_field(ui, &amp;form, rows[0], &amp;mail)
+inner := hnoss.box(ui, row, <span class="s">"Email"</span>, {focused = hnoss.focused(ui, &amp;mail), invalid = bad})
+hnoss.input(ui, inner, &amp;mail)
+hnoss.form_check(ui, &amp;form, &amp;mail, hnoss.first_error(
+    hnoss.check_required(hnoss.input_text(&amp;mail)),
+    hnoss.check_pattern(hnoss.input_text(&amp;mail), <span class="s">`[^@ ]+@[^@ ]+`</span>, <span class="s">"Not an email address"</span>)))
+...
+<span class="k">if</span> hnoss.button(ui, r, <span class="s">"Save"</span>, &amp;save) &amp;&amp; hnoss.form_submit(ui, &amp;form) {
+    save_user()
+}</code></pre>
+<p>Theme: <code>error</code> (the message), <code>invalid</code> (patched over an invalid box's border). When an edit changes whether a field is shown as invalid, <code>form_check</code> asks for another frame through <code>hnoss.timeout</code>.</p>
+</div>
+
 <h2 id="modal">modal</h2>
 <div class="widget">
 <div class="sig">modal :: proc(ui: ^Ui, area: Rect, open: ^bool, title := "", fade: time.Duration = 0) -&gt; (inner: Rect)</div>
@@ -506,6 +549,30 @@ hnoss.slider(ui, row1, &amp;volume, 0, 100, {step = 5, show_value = <span class=
     <span class="k">if</span> hnoss.button(ui, cols[1], <span class="s">"Delete"</span>, &amp;ok)     { remove(); confirm = <span class="k">false</span> }
 }</code></pre>
 <p>Theme: <code>modal</code> for the inside; the border uses <code>border_focused</code>.</p>
+</div>
+
+<h2 id="palette">palette</h2>
+<div class="widget">
+<div class="sig">palette :: proc(ui: ^Ui, items: []string, state: ^Palette_State, opts := Palette_Options{}) -&gt; (chosen: int, ok: bool)
+fuzzy_score :: proc(s, query: string, positions: ^[dynamic]int = nil) -&gt; (score: int, ok: bool)</div>
+<p>A command palette: a <a href="#modal">modal</a> search box near the top of the frame over a list of commands. Typing ranks the commands by <code>fuzzy_score</code> as you go (in their own order while the query is empty) and the box shrinks to the matches; the matched characters are drawn in <code>theme.match</code>. Open it with <code>palette_open</code>, which focuses it and gives the focus back when it closes, and draw it last. It returns the index into <code>items</code> of the command run this frame; the frame that closes it doesn't draw it.</p>
+<p class="keys">Typing and the <a href="#input">input</a>'s editing keys · <kbd>↑</kbd> <kbd>↓</kbd> (<kbd>Ctrl</kbd>+<kbd>P</kbd>/<kbd>N</kbd>) <kbd>PgUp</kbd> <kbd>PgDn</kbd> move · <kbd>Enter</kbd> or a click runs · <kbd>Esc</kbd> or a click outside closes · wheel scrolls.</p>
+<table class="ref">
+<tr><th>Palette_Options</th><th></th></tr>
+<tr><td><code>title</code> · <code>placeholder</code></td><td>markup on the border (default <code>"Commands"</code>) · in the empty query</td></tr>
+<tr><td><code>hints</code></td><td>parallel to <code>items</code>, drawn on the right in <code>muted</code>: key bindings</td></tr>
+<tr><td><code>width</code> · <code>max_rows</code></td><td>of the box (default 60) · matches shown at once (default 10)</td></tr>
+</table>
+<pre><code>commands := []string{<span class="s">"Open File"</span>, <span class="s">"Save File"</span>, <span class="s">"Toggle Sidebar"</span>}
+pal: hnoss.Palette_State
+<span class="k">defer</span> hnoss.palette_destroy(&amp;pal)
+...
+<span class="k">if</span> i, ok := hnoss.palette(ui, commands, &amp;pal); ok { run(i) }
+<span class="k">for</span> ev <span class="k">in</span> hnoss.unhandled(ui) {
+    <span class="k">if</span> hnoss.is_char(ev, <span class="s">'p'</span>, {.Ctrl}) { hnoss.palette_open(ui, &amp;pal) }
+}</code></pre>
+<p><b>fuzzy_score</b> is the matcher on its own, also used by the <a href="#list">list</a>'s filter: the query's characters must appear in order, ignoring case. Every matched character scores <code>FUZZY_MATCH</code>, more at the start of the text (<code>FUZZY_START</code>), of a word (<code>FUZZY_WORD_START</code>: after a space or <code>- _ / . :</code>, or a camelCase step) or right after the previous match (<code>FUZZY_CONSECUTIVE</code>); each character skipped between two matches costs <code>FUZZY_GAP</code>. The best scoring way to match is taken, and <code>positions</code> gets the byte offsets of its characters, to highlight them.</p>
+<p>Theme: the modal's, <code>selected</code> (the highlighted command), <code>match</code>, <code>muted</code> (hints, the count), <code>hover</code>.</p>
 </div>
 
 <h2 id="toast">toast</h2>

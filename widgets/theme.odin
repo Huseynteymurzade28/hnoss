@@ -51,7 +51,8 @@ Theme :: struct {
 	info:               Style,
 	success:            Style,
 	warning:            Style,
-	error:              Style,
+	error:              Style, // also the message under an invalid field (see form_field)
+	invalid:            Style, // patched over the border of an invalid field
 
 	// code_view
 	line_number:        Style, // the gutter (the current line's number is in text)
@@ -103,6 +104,7 @@ DEFAULT_THEME :: Theme {
 	success            = {fg = .Green},
 	warning            = {fg = .Yellow, add = {.Bold}},
 	error              = {fg = .Red, add = {.Bold}},
+	invalid            = {fg = .Red},
 
 	line_number        = {fg = .Bright_Black},
 	current_line       = {bg = .Bright_Black},
@@ -158,6 +160,7 @@ ODLAR_YURDU_THEME :: Theme {
 	success            = {fg = style.Rgb{0x95, 0xd5, 0xb2}},
 	warning            = {fg = style.Rgb{0xff, 0xd1, 0x66}, add = {.Bold}},
 	error              = {fg = style.Rgb{0xe6, 0x39, 0x46}, add = {.Bold}},
+	invalid            = {fg = style.Rgb{0xe6, 0x39, 0x46}},
 
 	line_number        = {fg = ODLAR_DIM},
 	current_line       = {bg = ODLAR_TRACK},
@@ -210,6 +213,7 @@ XEZER_THEME :: Theme {
 	success            = {fg = style.Rgb{0x80, 0xff, 0xdb}},
 	warning            = {fg = style.Rgb{0xff, 0xd1, 0x66}, add = {.Bold}},
 	error              = {fg = style.Rgb{0xff, 0x6b, 0x6b}, add = {.Bold}},
+	invalid            = {fg = style.Rgb{0xff, 0x6b, 0x6b}},
 
 	line_number        = {fg = XEZER_DIM},
 	current_line       = {bg = XEZER_TRACK},
@@ -262,6 +266,7 @@ LIGHT_THEME :: Theme {
 	success            = {fg = style.Rgb{0x1a, 0x7f, 0x37}},
 	warning            = {fg = style.Rgb{0x9a, 0x67, 0x00}, add = {.Bold}},
 	error              = {fg = style.Rgb{0xcf, 0x22, 0x2e}, add = {.Bold}},
+	invalid            = {fg = style.Rgb{0xcf, 0x22, 0x2e}},
 
 	line_number        = {fg = LIGHT_DIM},
 	current_line       = {bg = LIGHT_TRACK},
@@ -316,6 +321,7 @@ HIGH_CONTRAST_THEME :: Theme {
 	success            = {fg = .Bright_Green},
 	warning            = {fg = .Bright_Yellow, add = {.Bold}},
 	error              = {fg = .Bright_Red, add = {.Bold}},
+	invalid            = {fg = .Bright_Red, add = {.Bold}},
 
 	line_number        = {fg = .White},
 	current_line       = {bg = .Bright_Black},

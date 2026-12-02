@@ -25,6 +25,15 @@ import "../style"
 //		...
 //	}
 modal :: proc(ui: ^Ui, area: Rect, open: ^bool, title := "", fade: time.Duration = 0) -> (inner: Rect) {
+	modal_begin(ui, open)
+	return modal_draw(ui, area, open, title, fade)
+}
+
+// The first half of a modal: it takes the frame's events back from the
+// widgets under it. A widget that needs its keys to size itself (palette)
+// handles them before modal_draw.
+@(private)
+modal_begin :: proc(ui: ^Ui, open: ^bool) {
 	ui.mem.modal = open
 	if ui.held != nil {
 		ui.events = ui.held
@@ -32,7 +41,11 @@ modal :: proc(ui: ^Ui, area: Rect, open: ^bool, title := "", fade: time.Duration
 	}
 	if ui.pointer_held == .Modal { ui.pointer_held = .No }
 	ui.cursor.visible = false // a caret under the dialog
+}
 
+// The second half: Esc and presses outside `area` close it, then it is drawn.
+@(private)
+modal_draw :: proc(ui: ^Ui, area: Rect, open: ^bool, title := "", fade: time.Duration = 0) -> (inner: Rect) {
 	for ev, i in ui.events {
 		if ui.handled[i] { continue }
 		#partial switch e in ev {
