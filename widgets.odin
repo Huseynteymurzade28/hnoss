@@ -155,6 +155,15 @@ palette_open :: widgets.palette_open
 palette_destroy :: widgets.palette_destroy
 Palette_State :: widgets.Palette_State
 Palette_Options :: widgets.Palette_Options
+file_picker :: widgets.file_picker
+file_picker_open :: widgets.file_picker_open
+file_picker_reload :: widgets.file_picker_reload
+file_picker_selected :: widgets.file_picker_selected
+file_picker_destroy :: widgets.file_picker_destroy
+File_Picker_State :: widgets.File_Picker_State
+File_Picker_Options :: widgets.File_Picker_Options
+File_Entry :: widgets.File_Entry
+File_Column :: widgets.File_Column
 fuzzy_score :: widgets.fuzzy_score
 FUZZY_MATCH :: widgets.FUZZY_MATCH
 FUZZY_START :: widgets.FUZZY_START

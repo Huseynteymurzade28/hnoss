@@ -1,6 +1,7 @@
 package tests
 
 import "core:math"
+import "core:os"
 import "core:strings"
 import "core:testing"
 import "core:time"
@@ -3282,4 +3283,98 @@ widget_code_view_diff :: proc(t: ^testing.T) {
 	            
 	####        
 	            `)
+}
+
+@(test)
+widget_list_hints :: proc(t: ^testing.T) {
+	hs := harness(20, 3)
+	items := []string{"alpha", "a long item name", "c"}
+	hints := []string{"1 K", "22 K", ""}
+	st: widgets.List_State
+	ui := frame(hs)
+	widgets.list(ui, {0, 0, 20, 3}, items, &st, {hints = hints})
+	expect_screen(t, &hs.buf, `
+	› alpha          1 K
+	  a long item … 22 K
+	  c                 `)
+	expect_style(t, &hs.buf, widgets.DEFAULT_THEME.muted, `
+	                    
+	                ####
+	                    `)
+}
+
+@(test)
+widget_file_picker :: proc(t: ^testing.T) {
+	tmp, terr := os.make_directory_temp("", "hnoss-picker-*", context.temp_allocator)
+	if !testing.expect_value(t, terr, nil) { return }
+	defer os.remove_all(tmp)
+	join :: proc(a, b: string) -> string {
+		p, _ := os.join_path({a, b}, context.temp_allocator)
+		return p
+	}
+	sub := join(tmp, "sub")
+	testing.expect_value(t, os.make_directory(sub), nil)
+	testing.expect_value(t, os.write_entire_file_from_string(join(sub, "inner.txt"), "x"), nil)
+	testing.expect_value(t, os.write_entire_file_from_string(join(tmp, ".hidden"), ""), nil)
+	testing.expect_value(t, os.write_entire_file_from_string(join(tmp, "A.txt"), "hello"), nil)
+	testing.expect_value(t, os.write_entire_file_from_string(join(tmp, "b.odin"), strings.repeat("x", 2048, context.temp_allocator)), nil)
+	testing.expect_value(t, os.symlink(sub, join(tmp, "link")), nil)
+
+	hs := harness(30, 8)
+	area := layout.Rect{0, 0, 30, 8}
+	fp: widgets.File_Picker_State
+	defer widgets.file_picker_destroy(&fp)
+	testing.expect_value(t, widgets.file_picker_open(&fp, tmp), nil)
+	rows :: proc(hs: ^Harness) -> string {
+		return strings.join(screen_rows(&hs.buf)[1:], "\n", context.temp_allocator)
+	}
+
+	// Directories first (a link to one counts), then the files by name,
+	// ignoring case; no dotfiles; sizes on the right.
+	ui := frame(hs)
+	widgets.focus(ui, &fp)
+	widgets.file_picker(ui, area, &fp, {columns = {.Size}})
+	testing.expect(t, strings.has_suffix(screen_rows(&hs.buf)[0], os.base(tmp)))
+	testing.expect_value(t, rows(hs), "› ../\n  link/\n  sub/\n  A.txt                    5 B\n  b.odin                 2.0 K\n\n")
+
+	// Enter opens a directory; Backspace goes back up, to it.
+	ui = frame(hs, key(.Down), key(.Down), key(.Enter))
+	widgets.file_picker(ui, area, &fp)
+	testing.expect(t, strings.has_suffix(fp.dir, "sub"))
+	testing.expect_value(t, rows(hs), "› ../\n  inner.txt\n\n\n\n\n")
+	ui = frame(hs, key(.Backspace))
+	widgets.file_picker(ui, area, &fp)
+	e, _, ok := widgets.file_picker_selected(&fp)
+	testing.expect(t, ok && e.name == "sub" && e.is_dir)
+
+	// Alt+H shows the dotfiles and keeps the selection.
+	ui = frame(hs, ch('h', {.Alt}))
+	widgets.file_picker(ui, area, &fp)
+	testing.expect_value(t, rows(hs), "  ../\n  link/\n› sub/\n  .hidden\n  A.txt\n  b.odin\n")
+	e, _, _ = widgets.file_picker_selected(&fp)
+	testing.expect_value(t, e.name, "sub")
+
+	// Extensions narrow the files; Enter on one returns its path.
+	ui = frame(hs, key(.End), key(.Enter))
+	path: string
+	path, ok = widgets.file_picker(ui, area, &fp, {extensions = {".ODIN"}})
+	testing.expect_value(t, rows(hs), "  ../\n  link/\n  sub/\n› b.odin\n\n\n")
+	testing.expect(t, ok)
+	testing.expect_value(t, path, join(fp.dir, "b.odin"))
+
+	// A directory that can't be read leaves it where it was, with the error on top.
+	dir := strings.clone(fp.dir, context.temp_allocator)
+	testing.expect(t, widgets.file_picker_open(&fp, join(tmp, "nope")) != nil)
+	testing.expect_value(t, fp.dir, dir)
+	ui = frame(hs)
+	widgets.file_picker(ui, area, &fp)
+	testing.expect(t, strings.has_prefix(screen_rows(&hs.buf)[0], "nope: "))
+
+	// The filter types; Backspace edits it before it goes up.
+	ui = frame(hs, ch('i'), ch('n'))
+	widgets.file_picker(ui, area, &fp, {filter = true})
+	testing.expect_value(t, rows(hs), "  link/\n› .hidden\n  b.odin\n\n\n\n/ in                       3/6")
+	ui = frame(hs, key(.Backspace), key(.Backspace), key(.Backspace))
+	widgets.file_picker(ui, area, &fp, {filter = true})
+	testing.expect_value(t, fp.dir, os.dir(dir))
 }
