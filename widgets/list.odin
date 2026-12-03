@@ -22,6 +22,7 @@ List_Options :: struct {
 	markup:    bool,          // items are markup instead of plain text
 	scrollbar: bool,          // when the items don't fit
 	filter:    bool,          // typing narrows the items (j and k then type, too)
+	hints:     []string,      // parallel to the items: drawn right-aligned in muted, e.g. a size
 }
 
 // A scrollable, selectable list. While focused: ↑ ↓ (or k j), PgUp PgDn,
@@ -33,8 +34,9 @@ List_Options :: struct {
 // and Esc on an empty query are left to the app. Only the items that have
 // the query's characters in order, ignoring case (see fuzzy_score), are
 // shown, in their order, with the best scoring match of each in
-// theme.match, and the query on the bottom row. `state.selected` stays an index into `items`: a selection the query
-// hides moves to the next match. With no matches, Enter does nothing.
+// theme.match, and the query on the bottom row; `opts.hints` are not
+// matched. `state.selected` stays an index into `items`: a selection the
+// query hides moves to the next match. With no matches, Enter does nothing.
 // Markup items are matched as written, tags included, and not highlighted.
 list :: proc(ui: ^Ui, area: Rect, items: []string, state: ^List_State, opts := List_Options{}) -> (changed: bool) {
 	state.activated = false
@@ -86,10 +88,10 @@ list :: proc(ui: ^Ui, area: Rect, items: []string, state: ^List_State, opts := L
 	marker := opts.marker.? or_else "› "
 	hot := hover_row(ui, state, body, state.offset)
 	if filtering {
-		draw_rows(ui, body, items, state.selected, state.offset, row_style, marker, opts.markup, shown, query, hot)
+		draw_rows(ui, body, items, state.selected, state.offset, row_style, marker, opts.markup, shown, query, hot, opts.hints)
 		state.selected = shown[state.selected]
 	} else {
-		draw_rows(ui, body, items, state.selected, state.offset, row_style, marker, opts.markup, hot = hot)
+		draw_rows(ui, body, items, state.selected, state.offset, row_style, marker, opts.markup, hot = hot, hints = opts.hints)
 	}
 
 	if bar.width > 0 {
@@ -234,8 +236,10 @@ fuzzy_match :: proc(s, query: string, hits: []bool = nil) -> bool {
 // items[shown[i]] (rows, `selected` and `offset` count positions in
 // `shown`) and the characters matching `query` are drawn in theme.match.
 // Row `hot`, unless it is the selected one, is drawn in theme.hover.
+// `hints` (by item index) go on the right, in theme.muted, taking at most
+// half the row.
 @(private)
-draw_rows :: proc(ui: ^Ui, body: Rect, items: []string, selected, offset: int, row_style: Style, marker: string, markup: bool, shown: []int = nil, query := "", hot := -1) {
+draw_rows :: proc(ui: ^Ui, body: Rect, items: []string, selected, offset: int, row_style: Style, marker: string, markup: bool, shown: []int = nil, query := "", hot := -1, hints: []string = nil) {
 	mw := text.width(marker)
 	n := len(shown) if shown != nil else len(items)
 	for i in offset ..< min(offset + body.height, n) {
@@ -251,8 +255,18 @@ draw_rows :: proc(ui: ^Ui, body: Rect, items: []string, selected, offset: int, r
 			buffer.fill(ui.buf, {body.x, y, body.width, 1}, ui.theme.hover)
 			base = style.patch(base, ui.theme.hover)
 		}
-		s := items[shown[i]] if shown != nil else items[i]
+		idx := shown[i] if shown != nil else i
+		s := items[idx]
 		item := Rect{body.x + mw, y, body.width - mw, 1}
+		if idx < len(hints) && hints[idx] != "" && item.width > 2 {
+			hw := min(text.width(hints[idx]), item.width / 2)
+			right := layout.cut_right(&item, hw + 1)
+			layout.cut_left(&right, 1)
+			hint_style := base if i == selected else style.patch(base, ui.theme.muted)
+			p := pen.begin(ui.buf, right, .Ellipsis, .Right, base = hint_style)
+			pen.write(&p, hints[idx])
+			pen.finish(&p)
+		}
 		p := pen.begin(ui.buf, item, .Ellipsis, base = base)
 		switch {
 		case markup:
