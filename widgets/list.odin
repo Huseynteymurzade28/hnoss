@@ -353,13 +353,14 @@ select_rows :: proc(ui: ^Ui, state: ^List_State, rows: Rect, header, n: int) {
 		#partial switch m.kind {
 		case .Press:
 			ui.mem.focus = state
-			if m.button == .Left && m.y >= rows.y {
+			if (m.button == .Left || m.button == .Right) && m.y >= rows.y {
 				if idx := state.offset + m.y - rows.y; idx < n {
 					state.selected = idx
-					state.activated ||= m.clicks == 2
+					state.activated ||= m.button == .Left && m.clicks == 2
 				}
 			}
-			consume(ui, i)
+			// A right press selects the row and is left for a context_menu drawn after.
+			if m.button != .Right { consume(ui, i) }
 		case .Scroll:
 			#partial switch m.button {
 			case .Wheel_Up:   state.offset -= 3

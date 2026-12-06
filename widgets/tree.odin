@@ -130,20 +130,23 @@ tree :: proc(ui: ^Ui, area: Rect, items: []Tree_Item, state: ^Tree_State, opts :
 		#partial switch m.kind {
 		case .Press:
 			ui.mem.focus = state
-			if m.button == .Left && m.y >= body.y && m.x < body.x + body.width {
+			if (m.button == .Left || m.button == .Right) && m.y >= body.y && m.x < body.x + body.width {
 				if r := state.offset + m.y - body.y; r < len(rows) {
 					it := items[rows[r]]
 					state.selected = rows[r]
 					arrow := body.x + it.depth * indent
-					if it.open != nil && m.x >= arrow && m.x < arrow + 2 {
+					switch {
+					case m.button == .Right:
+					case it.open != nil && m.x >= arrow && m.x < arrow + 2:
 						toggle(items, &rows, it)
-					} else if m.clicks == 2 {
+					case m.clicks == 2:
 						state.activated = true
 					}
 					row = tree_settle(items, rows[:], state, h)
 				}
 			}
-			consume(ui, i)
+			// A right press selects the row and is left for a context_menu drawn after.
+			if m.button != .Right { consume(ui, i) }
 		case .Scroll:
 			#partial switch m.button {
 			case .Wheel_Up:   state.offset -= 3

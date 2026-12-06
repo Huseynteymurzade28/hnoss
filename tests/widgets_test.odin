@@ -3378,3 +3378,345 @@ widget_file_picker :: proc(t: ^testing.T) {
 	widgets.file_picker(ui, area, &fp, {filter = true})
 	testing.expect_value(t, fp.dir, os.dir(dir))
 }
+
+@(private = "file")
+MENU_OPEN, MENU_SAVE, MENU_SAVE_AS, MENU_QUIT, MENU_UNDO, MENU_REDO, MENU_CUT, MENU_PNG, MENU_SVG, MENU_ABOUT :: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+
+@(private = "file")
+Menu_Fixture :: struct {
+	export: [2]widgets.Menu_Item,
+	file:   [6]widgets.Menu_Item,
+	edit:   [3]widgets.Menu_Item,
+	help:   [1]widgets.Menu_Item,
+	menus:  [3]widgets.Menu,
+}
+
+@(private = "file")
+menu_fixture :: proc(f: ^Menu_Fixture) -> []widgets.Menu {
+	f.export = {{label = "&PNG", id = MENU_PNG}, {label = "&SVG", id = MENU_SVG}}
+	f.file = {
+		{label = "&Open…", id = MENU_OPEN, shortcut = "Ctrl+O"},
+		{label = "&Save", id = MENU_SAVE, shortcut = "Ctrl+S"},
+		{label = "Save &As…", id = MENU_SAVE_AS, disabled = true},
+		{label = "&Export", submenu = f.export[:]},
+		{separator = true},
+		{label = "&Quit", id = MENU_QUIT},
+	}
+	f.edit = {{label = "&Undo", id = MENU_UNDO}, {label = "&Redo", id = MENU_REDO}, {label = "Cu&t", id = MENU_CUT}}
+	f.help = {{label = "&About", id = MENU_ABOUT}}
+	f.menus = {{"&File", f.file[:]}, {"&Edit", f.edit[:]}, {"&Help", f.help[:]}}
+	return f.menus[:]
+}
+
+@(private = "file")
+right_click :: proc(x, y: int) -> input.Event {
+	return input.Mouse{kind = .Press, button = .Right, x = x, y = y}
+}
+
+@(test)
+menu_bar_opens_and_draws :: proc(t: ^testing.T) {
+	hs := harness(30, 10)
+	f: Menu_Fixture
+	menus := menu_fixture(&f)
+	bar: widgets.Menu_State
+	bar_area := widgets.Rect{0, 0, 30, 1}
+
+	ui := frame(hs)
+	_, ok := widgets.menu_bar(ui, bar_area, menus, &bar)
+	widgets.end(ui)
+	testing.expect(t, !ok && !bar.open)
+	expect_screen(t, &hs.buf, `
+		 File  Edit  Help
+	`)
+	// Each title's mnemonic is underlined.
+	expect_style(t, &hs.buf, {add = {.Underlined}}, `
+		 #     #     #
+	`)
+
+	// Alt+F opens File under its title with the first item highlighted.
+	// Disabled items are muted, the separator is a rule, Export has an arrow.
+	ui = frame(hs, ch('f', {.Alt}))
+	_, ok = widgets.menu_bar(ui, bar_area, menus, &bar)
+	widgets.end(ui)
+	testing.expect(t, bar.open && !ok)
+	testing.expect_value(t, bar.menu, 0)
+	testing.expect_value(t, bar.highlight[0], 0)
+	testing.expect_value(t, len(widgets.unhandled(ui)), 0)
+	expect_screen(t, &hs.buf, `
+		 File  Edit  Help
+		╭────────────────────╮
+		│ Open…     Ctrl+O   │
+		│ Save      Ctrl+S   │
+		│ Save As…           │
+		│ Export           ▸ │
+		├────────────────────┤
+		│ Quit               │
+		╰────────────────────╯
+	`)
+	// The open title and the highlighted item are selected.
+	expect_style(t, &hs.buf, widgets.DEFAULT_THEME.selected, `
+		######
+
+		 ####################
+	`)
+}
+
+@(test)
+menu_bar_keyboard :: proc(t: ^testing.T) {
+	hs := harness(40, 12)
+	f: Menu_Fixture
+	menus := menu_fixture(&f)
+	bar: widgets.Menu_State
+	bar_area := widgets.Rect{0, 0, 40, 1}
+	step :: proc(hs: ^Harness, area: widgets.Rect, menus: []widgets.Menu, bar: ^widgets.Menu_State, events: ..input.Event) -> (int, bool) {
+		ui := frame(hs, ..events)
+		id, ok := widgets.menu_bar(ui, area, menus, bar)
+		widgets.end(ui)
+		return id, ok
+	}
+
+	// F10 opens the first menu. ↓ skips the disabled item and goes into Export's row.
+	step(hs, bar_area, menus, &bar, key(.F10))
+	testing.expect(t, bar.open)
+	step(hs, bar_area, menus, &bar, key(.Down), key(.Down))
+	testing.expect_value(t, bar.highlight[0], 3)
+
+	// → opens the submenu beside its item; ← closes it.
+	step(hs, bar_area, menus, &bar, key(.Right))
+	testing.expect_value(t, bar.level, 1)
+	testing.expect_value(t, bar.highlight[1], 0)
+	rows := screen_rows(&hs.buf)
+	testing.expect_value(t, rows[4], "│ Save As…           │╭─────╮")
+	testing.expect_value(t, rows[5], "│ Export           ▸ ││ PNG │")
+	step(hs, bar_area, menus, &bar, key(.Left))
+	testing.expect_value(t, bar.level, 0)
+	testing.expect(t, bar.open)
+
+	// ↓ past the separator, wrapping around to the top; ↑ wraps back.
+	step(hs, bar_area, menus, &bar, key(.Down))
+	testing.expect_value(t, bar.highlight[0], 5)
+	step(hs, bar_area, menus, &bar, key(.Down))
+	testing.expect_value(t, bar.highlight[0], 0)
+	step(hs, bar_area, menus, &bar, key(.Up), key(.Home))
+	testing.expect_value(t, bar.highlight[0], 0)
+	step(hs, bar_area, menus, &bar, key(.End))
+	testing.expect_value(t, bar.highlight[0], 5)
+
+	// → on an item without a submenu goes to the next menu, ← back, wrapping.
+	step(hs, bar_area, menus, &bar, key(.Right))
+	testing.expect_value(t, bar.menu, 1)
+	testing.expect_value(t, bar.highlight[0], 0)
+	step(hs, bar_area, menus, &bar, key(.Left), key(.Left))
+	testing.expect_value(t, bar.menu, 2)
+	// Alt+letter switches menus while open.
+	step(hs, bar_area, menus, &bar, ch('e', {.Alt}))
+	testing.expect_value(t, bar.menu, 1)
+
+	// Enter chooses the highlighted item and closes; the rest of the frame is dropped.
+	id, ok := step(hs, bar_area, menus, &bar, key(.Down), key(.Enter), key(.Down))
+	testing.expect(t, ok)
+	testing.expect_value(t, id, MENU_REDO)
+	testing.expect(t, !bar.open)
+
+	// A mnemonic chooses at once, in the deepest menu; an item with a
+	// submenu opens it. Disabled items have none.
+	step(hs, bar_area, menus, &bar, ch('f', {.Alt}))
+	_, ok = step(hs, bar_area, menus, &bar, ch('a'))
+	testing.expect(t, !ok && bar.open)
+	step(hs, bar_area, menus, &bar, ch('E'))
+	testing.expect_value(t, bar.level, 1)
+	id, ok = step(hs, bar_area, menus, &bar, ch('s'))
+	testing.expect(t, ok)
+	testing.expect_value(t, id, MENU_SVG)
+
+	// Esc closes a submenu, then the menu.
+	step(hs, bar_area, menus, &bar, key(.F10))
+	step(hs, bar_area, menus, &bar, ch('e'))
+	testing.expect_value(t, bar.level, 1)
+	step(hs, bar_area, menus, &bar, key(.Esc))
+	testing.expect(t, bar.open && bar.level == 0)
+	step(hs, bar_area, menus, &bar, key(.Esc))
+	testing.expect(t, !bar.open)
+}
+
+@(test)
+menu_bar_mouse :: proc(t: ^testing.T) {
+	hs := harness(40, 12)
+	f: Menu_Fixture
+	menus := menu_fixture(&f)
+	bar: widgets.Menu_State
+	bar_area := widgets.Rect{0, 0, 40, 1}
+	list: widgets.List_State
+	items := []string{"a", "b"}
+	step :: proc(hs: ^Harness, area: widgets.Rect, menus: []widgets.Menu, bar: ^widgets.Menu_State, list: ^widgets.List_State, items: []string, events: ..input.Event) -> (int, bool) {
+		ui := frame(hs, ..events)
+		id, ok := widgets.menu_bar(ui, area, menus, bar)
+		widgets.list(ui, {0, 10, 40, 2}, items, list)
+		widgets.end(ui)
+		return id, ok
+	}
+
+	// A click on a title opens it with nothing highlighted.
+	step(hs, bar_area, menus, &bar, &list, items, click(7, 0))
+	testing.expect(t, bar.open)
+	testing.expect_value(t, bar.menu, 1)
+	testing.expect_value(t, bar.highlight[0], -1)
+
+	// Moving onto another title opens that one; onto an item highlights it.
+	step(hs, bar_area, menus, &bar, &list, items, move(2, 0), move(4, 2))
+	testing.expect_value(t, bar.menu, 0)
+	testing.expect_value(t, bar.highlight[0], 0)
+	// Onto a disabled item: nothing is highlighted.
+	step(hs, bar_area, menus, &bar, &list, items, move(4, 4))
+	testing.expect_value(t, bar.highlight[0], -1)
+	// Onto an item with a submenu: it opens, nothing highlighted in it.
+	step(hs, bar_area, menus, &bar, &list, items, move(4, 5))
+	testing.expect_value(t, bar.level, 1)
+	testing.expect_value(t, bar.highlight[1], -1)
+	step(hs, bar_area, menus, &bar, &list, items, move(24, 6))
+	testing.expect_value(t, bar.highlight[1], 1)
+	// Back to another item of the first menu closes the submenu.
+	step(hs, bar_area, menus, &bar, &list, items, move(4, 2))
+	testing.expect_value(t, bar.level, 0)
+
+	// While open the menu takes every event: the list under it sees no click.
+	step(hs, bar_area, menus, &bar, &list, items, move(4, 5))
+	id, ok := step(hs, bar_area, menus, &bar, &list, items, click(24, 6), click(2, 11))
+	testing.expect(t, ok)
+	testing.expect_value(t, id, MENU_SVG)
+	testing.expect_value(t, list.selected, 0)
+
+	// A click on a disabled item or the separator does nothing.
+	step(hs, bar_area, menus, &bar, &list, items, click(2, 0))
+	_, ok = step(hs, bar_area, menus, &bar, &list, items, click(4, 4), click(4, 6))
+	testing.expect(t, !ok && bar.open)
+	// A click on the open title closes it, and so does one outside.
+	step(hs, bar_area, menus, &bar, &list, items, click(2, 0))
+	testing.expect(t, !bar.open)
+	step(hs, bar_area, menus, &bar, &list, items, click(2, 0))
+	step(hs, bar_area, menus, &bar, &list, items, click(30, 10))
+	testing.expect(t, !bar.open)
+	testing.expect_value(t, list.selected, 0)
+}
+
+@(test)
+context_menu_opens_at_the_click_and_stays_on_screen :: proc(t: ^testing.T) {
+	hs := harness(24, 8)
+	items := []widgets.Menu_Item{
+		{label = "&Copy", id = 1, shortcut = "C"},
+		{label = "&Paste", id = 2},
+		{separator = true},
+		{label = "&Delete", id = 3},
+	}
+	ctx: widgets.Menu_State
+
+	// A left click does nothing; a right one opens it at the pointer.
+	ui := frame(hs, click(2, 1))
+	widgets.context_menu(ui, ui.area, items, &ctx)
+	testing.expect(t, !ctx.open)
+	ui = frame(hs, right_click(2, 1))
+	widgets.context_menu(ui, ui.area, items, &ctx)
+	widgets.end(ui)
+	testing.expect(t, ctx.open)
+	testing.expect_value(t, ctx.x, 2)
+	testing.expect_value(t, ctx.y, 1)
+	expect_screen(t, &hs.buf, `
+
+		  ╭───────────╮
+		  │ Copy    C │
+		  │ Paste     │
+		  ├───────────┤
+		  │ Delete    │
+		  ╰───────────╯
+	`)
+
+	// Near the corner it shifts left and up.
+	ui = frame(hs, click(0, 0))
+	widgets.context_menu(ui, ui.area, items, &ctx)
+	testing.expect(t, !ctx.open)
+	ui = frame(hs, right_click(20, 6))
+	widgets.context_menu(ui, ui.area, items, &ctx)
+	widgets.end(ui)
+	expect_screen(t, &hs.buf, `
+
+
+		           ╭───────────╮
+		           │ Copy    C │
+		           │ Paste     │
+		           ├───────────┤
+		           │ Delete    │
+		           ╰───────────╯
+	`)
+
+	// Its keys are a menu's; ↓ skips the separator.
+	ui = frame(hs, key(.Down), key(.Down), key(.Down))
+	widgets.context_menu(ui, ui.area, items, &ctx)
+	testing.expect_value(t, ctx.highlight[0], 3)
+	ui = frame(hs, key(.Enter))
+	id, ok := widgets.context_menu(ui, ui.area, items, &ctx)
+	testing.expect(t, ok)
+	testing.expect_value(t, id, 3)
+
+	// Outside `area` the right button is left alone; context_menu_open opens it anyway.
+	ui = frame(hs, right_click(2, 1))
+	widgets.context_menu(ui, {10, 0, 14, 8}, items, &ctx)
+	testing.expect(t, !ctx.open)
+	widgets.context_menu_open(&ctx, 2, 1)
+	ui = frame(hs)
+	widgets.context_menu(ui, {10, 0, 14, 8}, items, &ctx)
+	ui = frame(hs, ch('p'))
+	id, ok = widgets.context_menu(ui, {10, 0, 14, 8}, items, &ctx)
+	testing.expect(t, ok)
+	testing.expect_value(t, id, 2)
+}
+
+@(test)
+menu_label_ampersands :: proc(t: ^testing.T) {
+	hs := harness(20, 1)
+	menus := []widgets.Menu{{"Fish && C&hips", nil}, {"_x", nil}}
+	bar: widgets.Menu_State
+	ui := frame(hs)
+	widgets.menu_bar(ui, ui.area, menus, &bar)
+	expect_screen(t, &hs.buf, `
+		 Fish & Chips  _x
+	`)
+	expect_style(t, &hs.buf, {add = {.Underlined}}, `
+		         #
+	`)
+}
+
+// A right press on a list or tree row selects it and is left for a
+// context_menu drawn after, which opens on that row.
+@(test)
+context_menu_after_a_list_and_a_tree :: proc(t: ^testing.T) {
+	hs := harness(30, 8)
+	items := []string{"a", "b", "c"}
+	menu := []widgets.Menu_Item{{label = "&Open", id = 1}}
+	list: widgets.List_State
+	ctx: widgets.Menu_State
+
+	ui := frame(hs, right_click(1, 2))
+	widgets.list(ui, {0, 0, 10, 3}, items, &list)
+	widgets.context_menu(ui, {0, 0, 10, 3}, menu, &ctx)
+	testing.expect_value(t, list.selected, 2)
+	testing.expect(t, !list.activated)
+	testing.expect(t, ctx.open)
+	testing.expect_value(t, ctx.y, 2)
+
+	f: Tree_Fixture
+	nodes := tree_fixture(&f)
+	tree: widgets.Tree_State
+	ctx = {}
+	// On a branch's arrow it selects without toggling.
+	ui = frame(hs, right_click(0, 0))
+	widgets.tree(ui, {0, 0, 20, 5}, nodes, &tree)
+	widgets.context_menu(ui, {0, 0, 20, 5}, menu, &ctx)
+	testing.expect(t, !f.src)
+	testing.expect(t, ctx.open)
+	ctx = {}
+	ui = frame(hs, right_click(5, 1))
+	widgets.tree(ui, {0, 0, 20, 5}, nodes, &tree)
+	widgets.context_menu(ui, {0, 0, 20, 5}, menu, &ctx)
+	testing.expect_value(t, tree.selected, 4) // README.md, after the closed src
+	testing.expect(t, ctx.open)
+}
