@@ -58,6 +58,7 @@
 	<h4>Overlays</h4>
 	<a href="#modal">modal</a>
 	<a href="#palette">palette</a>
+	<a href="#menu">menu_bar · context_menu</a>
 	<a href="#toast">toast</a>
 	<a href="#tooltip">tooltip</a>
 	<h4>Help</h4>
@@ -186,7 +187,7 @@ hnoss.code_view(ui, inner, script, &amp;st2, {language = &amp;lua})</code></pre>
 <div class="sig">list :: proc(ui: ^Ui, area: Rect, items: []string, state: ^List_State, opts := List_Options{}) -&gt; (changed: bool)</div>
 <p>A selectable, scrolling list. Returns <code>true</code> when the selection changed; <code>state.activated</code> is set for the frame <kbd>Enter</kbd> is pressed.</p>
 <img src="gallery/list.svg" alt="list">
-<p class="keys">Keys (focused): <kbd>↑</kbd><kbd>↓</kbd> or <kbd>k</kbd><kbd>j</kbd>, <kbd>PgUp</kbd> <kbd>PgDn</kbd> <kbd>Home</kbd> <kbd>End</kbd>, <kbd>Enter</kbd> or a double click · click selects, wheel scrolls the view.</p>
+<p class="keys">Keys (focused): <kbd>↑</kbd><kbd>↓</kbd> or <kbd>k</kbd><kbd>j</kbd>, <kbd>PgUp</kbd> <kbd>PgDn</kbd> <kbd>Home</kbd> <kbd>End</kbd>, <kbd>Enter</kbd> or a double click · click selects, wheel scrolls the view · a right press selects too and is left for a <a href="#menu">context_menu</a>.</p>
 <p>With <code>filter = true</code>, typing narrows the list: printable keys and paste build a query (so <kbd>j</kbd> and <kbd>k</kbd> type too), <kbd>Backspace</kbd> and <kbd>Ctrl</kbd>+<kbd>U</kbd> edit it, <kbd>Esc</kbd> clears it. On an empty query <kbd>Esc</kbd> and <kbd>Backspace</kbd> are left to the app. An item matches when it has the query's characters in order, ignoring case (<a href="#palette"><code>fuzzy_score</code></a>), and items keep their order; the matched characters are drawn in <code>theme.match</code> and the query with a match count on the bottom row. <code>state.selected</code> stays an index into <code>items</code>, so <code>items[state.selected]</code> is always the item on screen; when the query hides it, it moves to the next match. Read or set the query with <code>list_query</code> / <code>list_set_query</code>.</p>
 <img src="widgets/list_filter.svg" alt="list with a filter">
 <pre><code>hnoss.list(ui, inner, cities, &amp;st, {filter = true})</code></pre>
@@ -229,7 +230,7 @@ hnoss.table(ui, inner, cols, rows, &amp;state, {scrollbar = <span class="k">true
 <p>Expandable nodes from a flat list in depth-first order: a <code>Tree_Item</code> is a <code>text</code>, a <code>depth</code> and an <code>open</code> pointer. A branch's <code>open</code> points at a flag you own, usually in your own node type, which the tree flips; leaves leave it <code>nil</code>. The children of a closed branch are skipped, so they can also be left out and loaded when it opens. <code>state.selected</code> is an index into <code>items</code>; when its branch is closed it moves up to the nearest visible ancestor. Returns <code>true</code> when the selection changed.</p>
 <p><code>guides</code> draws lines from each branch down to its children (<code>│ ├ └</code>, in <code>muted</code>); <code>indent</code> (default 2) sets the cells per level, <code>markup</code> treats texts as markup, <code>scrollbar</code> adds one when the rows don't fit.</p>
 <img src="widgets/tree.svg" alt="tree">
-<p class="keys">Keys (focused): <kbd>↑</kbd> <kbd>↓</kbd> (<kbd>k</kbd> <kbd>j</kbd>) <kbd>PgUp</kbd> <kbd>PgDn</kbd> <kbd>Home</kbd> <kbd>End</kbd> · <kbd>→</kbd> (<kbd>l</kbd>) opens, or goes to the first child · <kbd>←</kbd> (<kbd>h</kbd>) closes, or goes to the parent · <kbd>Space</kbd> toggles · <kbd>Enter</kbd> sets <code>state.activated</code> · click selects, a click on <code>▸</code> toggles · the wheel scrolls.</p>
+<p class="keys">Keys (focused): <kbd>↑</kbd> <kbd>↓</kbd> (<kbd>k</kbd> <kbd>j</kbd>) <kbd>PgUp</kbd> <kbd>PgDn</kbd> <kbd>Home</kbd> <kbd>End</kbd> · <kbd>→</kbd> (<kbd>l</kbd>) opens, or goes to the first child · <kbd>←</kbd> (<kbd>h</kbd>) closes, or goes to the parent · <kbd>Space</kbd> toggles · <kbd>Enter</kbd> sets <code>state.activated</code> · click selects, a click on <code>▸</code> toggles · the wheel scrolls · a right press selects (without toggling) and is left for a <a href="#menu">context_menu</a>.</p>
 <pre><code>Node :: <span class="k">struct</span> { name: string, depth: int, folder, open: bool }
 
 items := make([]hnoss.Tree_Item, len(nodes), context.temp_allocator)
@@ -612,6 +613,45 @@ pal: hnoss.Palette_State
 }</code></pre>
 <p><b>fuzzy_score</b> is the matcher on its own, also used by the <a href="#list">list</a>'s filter: the query's characters must appear in order, ignoring case. Every matched character scores <code>FUZZY_MATCH</code>, more at the start of the text (<code>FUZZY_START</code>), of a word (<code>FUZZY_WORD_START</code>: after a space or <code>- _ / . :</code>, or a camelCase step) or right after the previous match (<code>FUZZY_CONSECUTIVE</code>); each character skipped between two matches costs <code>FUZZY_GAP</code>. The best scoring way to match is taken, and <code>positions</code> gets the byte offsets of its characters, to highlight them.</p>
 <p>Theme: the modal's, <code>selected</code> (the highlighted command), <code>match</code>, <code>muted</code> (hints, the count), <code>hover</code>.</p>
+</div>
+
+<h2 id="menu">menu_bar · context_menu</h2>
+<div class="widget">
+<div class="sig">menu_bar :: proc(ui: ^Ui, area: Rect, menus: []Menu, state: ^Menu_State) -&gt; (id: int, chosen: bool)
+context_menu :: proc(ui: ^Ui, area: Rect, items: []Menu_Item, state: ^Menu_State) -&gt; (id: int, chosen: bool)
+context_menu_open :: proc(state: ^Menu_State, x, y: int)</div>
+<p>A <b>menu_bar</b> is a row of titles across <code>area</code> (usually the frame's top row); a title opens its items as a dropdown under it, or above it when there is more room there. A <b>context_menu</b> opens where the right mouse button is pressed in <code>area</code>, shifted to stay on the screen; <code>state.x</code> and <code>state.y</code> keep where, to tell what it was opened on. Both are drawn over every other widget (by <code>end_frame</code>, like a <a href="#select">select</a>'s options) and return the <code>id</code> of the item chosen this frame. An item with a <code>submenu</code> opens it beside itself, to the right or to the left when there is no room; submenus nest up to <code>MENU_MAX_DEPTH</code> (8) menus.</p>
+<p>While open, a menu takes all of the frame's input, from inside a <a href="#modal">modal</a> too, and a click outside closes it without reaching the widget under it. Draw the menu bar before the widgets under it: it opens on <kbd>Alt</kbd>+letter whether anything has focus or not. Draw a context menu after the widgets in its area: a <a href="#list">list</a> or <a href="#tree">tree</a> selects the row a right press is on and leaves the press to the menu, so it opens on that row. <code>context_menu_open(state, x, y)</code> opens it from the keyboard.</p>
+<img src="widgets/menu.svg" alt="menu_bar with a submenu open">
+<p class="keys">Menu bar: <kbd>Alt</kbd>+a title's letter · <kbd>F10</kbd> (the first menu) · click a title. Open: <kbd>↑</kbd> <kbd>↓</kbd> <kbd>Home</kbd> <kbd>End</kbd> (skipping separators and disabled items, wrapping) · <kbd>→</kbd> opens a submenu, or goes to the next menu · <kbd>←</kbd> closes a submenu, or goes to the previous menu · <kbd>Enter</kbd> <kbd>Space</kbd> or an item's letter chooses (or opens its submenu) · <kbd>Esc</kbd> closes a submenu, then the menu · the pointer highlights items, opens submenus and, on another title, that menu · a click chooses; a click outside or on the open title closes.</p>
+<table class="ref">
+<tr><th>Menu_Item</th><th></th></tr>
+<tr><td><code>label</code></td><td><code>&amp;</code> marks the mnemonic, the letter that chooses it and is underlined (<code>"&amp;Open"</code>, <code>"Save &amp;As…"</code>; <code>&amp;&amp;</code> is a plain <code>&amp;</code>); without one it is the first letter</td></tr>
+<tr><td><code>id</code></td><td>what is returned when it is chosen; an enum cast to <code>int</code> works well</td></tr>
+<tr><td><code>shortcut</code></td><td>right-aligned in <code>muted</code>, e.g. <code>"Ctrl+S"</code>; only shown, bind it yourself (a <a href="guide.html#keymap">keymap</a>)</td></tr>
+<tr><td><code>disabled</code> · <code>separator</code></td><td>drawn muted and never highlighted · a rule between groups (the rest is ignored)</td></tr>
+<tr><td><code>submenu</code></td><td><code>[]Menu_Item</code> opened beside it, marked <code>▸</code></td></tr>
+<tr><th>Menu</th><th></th></tr>
+<tr><td><code>title</code> · <code>items</code></td><td>a title with a mnemonic like an item's (<kbd>Alt</kbd>+letter opens it) · its dropdown</td></tr>
+<tr><th>Menu_State</th><th></th></tr>
+<tr><td><code>open</code> · <code>menu</code></td><td>showing · the menu bar's open menu</td></tr>
+<tr><td><code>x</code> · <code>y</code></td><td>where the context menu opened</td></tr>
+<tr><td><code>level</code> · <code>highlight</code></td><td>submenus open past the first menu · the highlighted item of each (<code>-1</code>: none)</td></tr>
+</table>
+<pre><code>Action :: <span class="k">enum</span> { None, Open, Save, Quit, Copy, Delete }
+file := []hnoss.Menu_Item{
+    {label = <span class="s">"&amp;Open…"</span>, id = int(Action.Open), shortcut = <span class="s">"Ctrl+O"</span>},
+    {label = <span class="s">"&amp;Save"</span>, id = int(Action.Save), disabled = !dirty},
+    {separator = <span class="k">true</span>},
+    {label = <span class="s">"&amp;Quit"</span>, id = int(Action.Quit)},
+}
+menus := []hnoss.Menu{{<span class="s">"&amp;File"</span>, file}, {<span class="s">"&amp;Edit"</span>, edit}}
+bar, ctx: hnoss.Menu_State
+...
+<span class="k">if</span> id, ok := hnoss.menu_bar(ui, hnoss.cut_top(&amp;area, 1), menus, &amp;bar); ok { run(Action(id)) }
+hnoss.list(ui, area, files, &amp;list)
+<span class="k">if</span> id, ok := hnoss.context_menu(ui, area, row_menu, &amp;ctx); ok { run(Action(id), files[list.selected]) }</code></pre>
+<p>Theme: <code>status_bar</code> for the bar, <code>selected</code> for the open title, <code>hover</code> for the one under the pointer; <code>modal</code> and <code>border_focused</code> for the menus, <code>selected</code> for the highlighted item (<code>selected_unfocused</code> for the items whose submenus are open), <code>muted</code> for shortcuts and disabled items.</p>
 </div>
 
 <h2 id="toast">toast</h2>

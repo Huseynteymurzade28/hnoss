@@ -33,7 +33,7 @@ Ui :: struct {
 	// events, and nobody else sees any.
 	popup:        ^bool,
 	popup_events: []input.Event,
-	overlay:      Maybe(Overlay), // drawn over everything by `end`
+	overlay:      Overlay, // drawn over everything by `end`
 
 	hover:        rawptr, // the widget that claimed the pointer this frame (see `hover`)
 	// Why the pointer is not over the widgets being drawn now: they are under
@@ -46,9 +46,16 @@ Ui :: struct {
 	pointer_acted: bool, // ...or pressed, clicked or scrolled something
 }
 
-// A popup list to draw on top of the frame once every widget is drawn.
+// A popup to draw on top of the frame once every widget is drawn: a
+// select's options or an open menu.
 @(private)
-Overlay :: struct {
+Overlay :: union {
+	List_Overlay,
+	Menu_Overlay,
+}
+
+@(private)
+List_Overlay :: struct {
 	area:     Rect, // with its border
 	items:    []string,
 	selected: int,
@@ -149,10 +156,11 @@ begin :: proc(buf: ^buffer.Buffer, events: []input.Event, mem: ^Memory, cursor: 
 }
 
 // Finishes this frame's widgets by drawing the overlay layer (an open
-// select's options), then the tooltip and the toasts, over everything
+// select's options or menu), then the tooltip and the toasts, over everything
 // else. end_frame calls it for you.
 end :: proc(ui: ^Ui) {
-	if o, ok := ui.overlay.?; ok {
+	if ui.overlay != nil {
+		o := ui.overlay
 		ui.overlay = nil
 		draw_overlay(ui, o)
 	}
@@ -162,10 +170,20 @@ end :: proc(ui: ^Ui) {
 }
 
 @(private)
-draw_overlay :: proc(ui: ^Ui, o: Overlay) {
+draw_overlay :: proc(ui: ^Ui, overlay: Overlay) {
 	clip := buffer.set_clip(ui.buf, ui.buf.area) // not cut by a scroll view
 	defer buffer.set_clip(ui.buf, clip)
 
+	switch o in overlay {
+	case Menu_Overlay:
+		draw_menu_overlay(ui, o)
+	case List_Overlay:
+		draw_list_overlay(ui, o)
+	}
+}
+
+@(private)
+draw_list_overlay :: proc(ui: ^Ui, o: List_Overlay) {
 	blank(ui.buf, o.area)
 	rows := box(ui, o.area, "", {focused = true, fill = ui.theme.modal})
 	if len(o.items) > rows.height {

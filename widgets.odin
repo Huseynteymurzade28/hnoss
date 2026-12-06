@@ -155,6 +155,13 @@ palette_open :: widgets.palette_open
 palette_destroy :: widgets.palette_destroy
 Palette_State :: widgets.Palette_State
 Palette_Options :: widgets.Palette_Options
+menu_bar :: widgets.menu_bar
+context_menu :: widgets.context_menu
+context_menu_open :: widgets.context_menu_open
+Menu :: widgets.Menu
+Menu_Item :: widgets.Menu_Item
+Menu_State :: widgets.Menu_State
+MENU_MAX_DEPTH :: widgets.MENU_MAX_DEPTH
 file_picker :: widgets.file_picker
 file_picker_open :: widgets.file_picker_open
 file_picker_reload :: widgets.file_picker_reload
