@@ -1,6 +1,7 @@
-// Widget example: image. The picture itself in kitty and Ghostty, half
-// blocks elsewhere. Drawn in code, so there is no file to load.
-//   b        half blocks / the terminal's own images
+// Widget example: image. The picture itself in kitty and Ghostty, sixels
+// in terminals that have them, half blocks elsewhere. Drawn in code, so
+// there is no file to load.
+//   b        kitty graphics → sixel → half blocks
 //   + -      size
 //   m        modal over it
 //   q / Esc  quit
@@ -59,8 +60,8 @@ main :: proc() {
 		f := hnoss.begin_frame(&term)
 		ui := hnoss.ui(f, events)
 		area := hnoss.inset(f.area, 1)
-		hnoss.label(ui, hnoss.cut_bottom(&area, 1), "[dim]b half blocks · + - size · m modal · q quit[/]")
-		how := "kitty graphics" if hnoss.kitty_images(&term) else "half blocks"
+		hnoss.label(ui, hnoss.cut_bottom(&area, 1), "[dim]b kitty/sixel/half blocks · + - size · m modal · q quit[/]")
+		how := "kitty graphics" if hnoss.kitty_images(&term) else "sixel" if hnoss.sixel_images(&term) else "half blocks"
 		inner := hnoss.box(ui, area, fmt.tprintf("Image: %s", how))
 		hnoss.image(ui, hnoss.inset(inner, shrink), &img)
 		if open {
@@ -72,7 +73,16 @@ main :: proc() {
 		for ev in hnoss.unhandled(ui) {
 			changed = true
 			switch {
-			case hnoss.is_char(ev, 'b'): hnoss.set_kitty_images(&term, !hnoss.kitty_images(&term))
+			case hnoss.is_char(ev, 'b'):
+				switch {
+				case hnoss.kitty_images(&term):
+					hnoss.set_kitty_images(&term, false)
+					hnoss.set_sixel_images(&term, true)
+				case hnoss.sixel_images(&term):
+					hnoss.set_sixel_images(&term, false)
+				case:
+					hnoss.set_kitty_images(&term, true)
+				}
 			case hnoss.is_char(ev, '-'): shrink = min(shrink + 1, 8)
 			case hnoss.is_char(ev, '+'): shrink = max(shrink - 1, 0)
 			case hnoss.is_char(ev, 'm'): open = true

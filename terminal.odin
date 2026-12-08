@@ -115,7 +115,7 @@ Terminal :: struct {
 	caps_applied:     bool,
 	depth_chosen:     bool,
 	features_chosen:  bool,
-	images_chosen:    bool, // set_kitty_images was called
+	images_chosen:    bool, // set_kitty_images or set_sixel_images was called
 	early_events:     [dynamic]Event, // input that arrived while init waited for caps
 
 	widget_memory:  widgets.Memory, // focus / drag state that outlives a frame
@@ -154,6 +154,7 @@ init :: proc(opts := DEFAULT_OPTIONS, allocator := context.allocator) -> (t: Ter
 	t.early_events = make([dynamic]Event, allocator)
 	t.widget_memory.images.sent.allocator = allocator
 	t.widget_memory.images.out.allocator = allocator
+	t.widget_memory.images.drawn.allocator = allocator
 	t.widget_memory.images.next_id = rand.uint32() // other programs' images have ids too
 	if .Query_Caps in opts {
 		query_caps(&t)
@@ -199,6 +200,7 @@ sync_caps :: proc(t: ^Terminal) {
 	t.caps_applied = true
 	if !t.images_chosen {
 		t.widget_memory.images.kitty = graphics.supports_placeholders(input.caps_version(&t.caps))
+		t.widget_memory.images.sixel = t.caps.sixel
 	}
 	depth, features := upgrade_from_caps(&t.caps, t.color_depth, t.output_features)
 	if !t.depth_chosen && depth != t.color_depth {
@@ -290,7 +292,9 @@ end_frame :: proc(t: ^Terminal) -> Error {
 		buffer.reset(front)
 		t.needs_clear = false
 	}
-	buffer.diff(front, back, &b.out, t.color_depth, t.output_features)
+	sixels := make([dynamic]u32, context.temp_allocator)
+	buffer.diff(front, back, &b.out, t.color_depth, t.output_features, &sixels)
+	widgets.images_draw_sixels(&t.widget_memory.images, back, sixels[:], &b.out)
 	if c := t.frame.cursor; c.visible && layout.rect_contains(back.area, c.x, c.y) {
 		buffer.move_to(&b.out, c.x, c.y)
 		shape := [2]u8{u8(c.shape), u8(c.blink)}
@@ -402,6 +406,21 @@ set_kitty_images :: proc(t: ^Terminal, on: bool) {
 // True when images are shown by the terminal itself.
 kitty_images :: proc(t: ^Terminal) -> bool {
 	return t.widget_memory.images.kitty
+}
+
+// Whether images are drawn in sixels where kitty images are off, instead
+// of what the terminal said about itself (DA1). Sixel also needs the
+// size of a cell in pixels, from the terminal; without it images are half
+// blocks.
+set_sixel_images :: proc(t: ^Terminal, on: bool) {
+	t.images_chosen = true
+	t.widget_memory.images.sixel = on
+}
+
+// True when images are drawn in sixels (see set_sixel_images).
+sixel_images :: proc(t: ^Terminal) -> bool {
+	im := &t.widget_memory.images
+	return !im.kitty && im.sixel && im.cell_width > 0 && im.cell_height > 0
 }
 
 // What the environment says the terminal can show: underline shapes and

@@ -279,3 +279,146 @@ widget_image_cache :: proc(t: ^testing.T) {
 	widgets.images_delete(&d.mem.images, &out)
 	testing.expect_value(t, strings.count(string(out[:]), "d=I"), 3)
 }
+
+@(test)
+sixel_quantize :: proc(t: ^testing.T) {
+	px := [][4]u8{{255, 0, 0, 255}, {0, 0, 255, 255}, {255, 0, 0, 255}, {0, 0, 0, 0}}
+	idx := make([]u16, len(px), context.temp_allocator)
+	pal := make([dynamic][3]u8, context.temp_allocator)
+	graphics.quantize(px, idx, &pal)
+	testing.expect_value(t, len(pal), 2)
+	testing.expect_value(t, idx[0], idx[2])
+	testing.expect(t, idx[0] != idx[1])
+	testing.expect_value(t, pal[idx[0]], [3]u8{255, 0, 0})
+	testing.expect_value(t, pal[idx[1]], [3]u8{0, 0, 255})
+	testing.expect_value(t, idx[3], graphics.SIXEL_TRANSPARENT)
+
+	// A gradient of 4096 colors: 256 of them, or fewer when asked, and close.
+	grad := make([][4]u8, 64 * 64, context.temp_allocator)
+	for &p, i in grad { p = {u8(i % 64 * 4), u8(i / 64 * 4), 128, 255} }
+	gi := make([]u16, len(grad), context.temp_allocator)
+	graphics.quantize(grad, gi, &pal)
+	testing.expect_value(t, len(pal), 256)
+	worst := 0
+	for p, i in grad {
+		q := pal[gi[i]]
+		worst = max(worst, abs(int(p.r) - int(q.r)), abs(int(p.g) - int(q.g)), abs(int(p.b) - int(q.b)))
+	}
+	testing.expectf(t, worst <= 16, "worst channel error %d", worst)
+	graphics.quantize(grad, gi, &pal, 4)
+	testing.expect_value(t, len(pal), 4)
+
+	graphics.quantize({}, {}, &pal)
+	testing.expect_value(t, len(pal), 0)
+}
+
+@(test)
+sixel_encoding :: proc(t: ^testing.T) {
+	X :: graphics.SIXEL_TRANSPARENT
+	out := make([dynamic]u8, context.temp_allocator)
+	// 2 × 7: red down the left, one blue pixel at the bottom right.
+	idx := []u16{
+		0, X,
+		0, X,
+		0, X,
+		0, X,
+		0, X,
+		0, X,
+		0, 1,
+	}
+	graphics.append_sixel(&out, idx, {{255, 0, 0}, {0, 0, 255}}, 2, 7)
+	testing.expect_value(t, string(out[:]), "\x1bP0;1;0q\"1;1;2;7#0;2;100;0;0#1;2;0;0;100#0~-#0@$#1?@\x1b\\")
+
+	// Runs of more than three.
+	clear(&out)
+	graphics.append_sixel(&out, {0, 0, 0, 0, 0, 1, 1}, {{0, 0, 0}, {255, 255, 255}}, 7, 1)
+	testing.expect_value(t, string(out[:]), "\x1bP0;1;0q\"1;1;7;1#0;2;0;0;0#1;2;100;100;100#0!5@$#1!5?@@\x1b\\")
+}
+
+@(test)
+sixel_cells_in_the_diff :: proc(t: ^testing.T) {
+	prev, next := two_buffers(4, 2)
+	id := u32(5) | buffer.IMAGE_SIXEL
+	buffer.set_image(&next, {1, 0, 2, 2}, id)
+	testing.expect_value(t, buffer.get(&next, 2, 1).image, buffer.Image_Part{id, 2, 2, 1, 1})
+	out := make([dynamic]u8, context.temp_allocator)
+	sixels := make([dynamic]u32, context.temp_allocator)
+	buffer.diff(&prev, &next, &out, sixels = &sixels)
+	testing.expect_value(t, len(sixels), 1)
+	testing.expect_value(t, sixels[0], id)
+	testing.expect_value(t, string(out[:]), "\x1b[1;2H  \x1b[2;2H  ") // blank, no placeholders
+
+	// Unchanged: nothing to draw again.
+	again: buffer.Buffer
+	buffer.init(&again, next.area, context.temp_allocator)
+	buffer.set_image(&again, {1, 0, 2, 2}, id)
+	clear(&out)
+	clear(&sixels)
+	buffer.diff(&next, &again, &out, sixels = &sixels)
+	testing.expect_value(t, len(sixels), 0)
+	testing.expect_value(t, string(out[:]), "")
+
+	// Text over part of it: drawn again, around the text.
+	buffer.set_string(&again, 1, 0, "x")
+	buffer.diff(&next, &again, &out, sixels = &sixels)
+	testing.expect_value(t, len(sixels), 1)
+	testing.expect_value(t, sixels[0], id)
+}
+
+@(private = "file")
+sixel_driver :: proc(w, h: int) -> ^Driver {
+	d := driver(w, h)
+	d.mem.images.sixel = true
+	d.mem.images.cell_width, d.mem.images.cell_height = 10, 20
+	d.mem.images.drawn.allocator = context.temp_allocator
+	return d
+}
+
+@(private = "file")
+draw_sixels :: proc(d: ^Driver) -> string {
+	prev: buffer.Buffer
+	buffer.init(&prev, d.buf.area, context.temp_allocator)
+	out := make([dynamic]u8, context.temp_allocator)
+	sixels := make([dynamic]u32, context.temp_allocator)
+	buffer.diff(&prev, &d.buf, &out, sixels = &sixels)
+	clear(&out)
+	widgets.images_draw_sixels(&d.mem.images, &d.buf, sixels[:], &out)
+	return string(out[:])
+}
+
+@(test)
+widget_image_sixel :: proc(t: ^testing.T) {
+	d := sixel_driver(8, 4)
+	s := Shown{img = plain(2, 2), area = {1, 0, 6, 3}}
+	defer widgets.image_destroy(&s.img)
+	drive(t, d, "", &s, draw_image)
+	testing.expect_value(t, s.drawn, widgets.Rect{1, 0, 6, 3})
+	testing.expect_value(t, buffer.get(&d.buf, 6, 2).image.id, s.img.id | buffer.IMAGE_SIXEL)
+	out := draw_sixels(d)
+	testing.expect(t, strings.has_prefix(out, "\x1b[1;2H\x1bP0;1;0q\"1;1;60;60#0;2;78;78;78#0"), out)
+	testing.expect_value(t, strings.count(out, "\x1bP"), 1)
+
+	// Partly under a modal: transparent there, the rest as it was.
+	s.modal = true
+	s.area = {0, 0, 6, 3}
+	drive(t, d, "", &s, draw_image)
+	out = draw_sixels(d)
+	testing.expect(t, strings.has_prefix(out, "\x1b[1;1H\x1bP0;1;0q\"1;1;60;60"), out)
+	testing.expect(t, strings.contains(out, "?"), out) // transparent sixels where the modal is
+
+	// The screen's last row is half blocks: sixel there would scroll.
+	s.modal = false
+	s.area = {0, 1, 6, 3}
+	drive(t, d, "", &s, draw_image)
+	testing.expect_value(t, buffer.get(&d.buf, 0, 2).image.id, s.img.id | buffer.IMAGE_SIXEL)
+	testing.expect_value(t, buffer.get(&d.buf, 0, 3).image.id, 0)
+	testing.expect_value(t, buffer.cell_symbol(buffer.get(&d.buf, 0, 3)), "▀")
+	out = draw_sixels(d)
+	testing.expect(t, strings.has_prefix(out, "\x1b[2;1H\x1bP0;1;0q\"1;1;60;40"), out)
+
+	// Without the cell size: half blocks.
+	d.mem.images.cell_width = 0
+	drive(t, d, "", &s, draw_image)
+	testing.expect_value(t, buffer.get(&d.buf, 0, 2).image.id, 0)
+	testing.expect_value(t, draw_sixels(d), "")
+}

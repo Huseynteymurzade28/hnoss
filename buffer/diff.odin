@@ -1,6 +1,7 @@
 package buffer
 
 import "core:hash"
+import "core:slice"
 import "core:strconv"
 import "core:unicode/utf8"
 import "../style"
@@ -35,11 +36,18 @@ ALL_OUTPUT_FEATURES :: Output_Features{.Styled_Underlines, .Hyperlinks}
 // hyperlink, and leaves it that way: if anything was styled, it ends with a
 // reset (and a link that is still open gets closed). The cursor position is
 // treated as unknown, so the first update always moves explicitly.
+//
+// Cells of sixel images (IMAGE_SIXEL) that changed are written blank, and
+// the image's id goes in `sixels` (once): it is to be drawn again, over
+// all of its cells, once the text is out. So does the id of a sixel image
+// that a changed cell showed before, as some terminals erase a whole image
+// when text is written over part of it.
 diff :: proc(
 	prev, next: ^Buffer,
 	out: ^[dynamic]u8,
 	depth := style.Color_Depth.Truecolor,
 	features := ALL_OUTPUT_FEATURES,
+	sixels: ^[dynamic]u32 = nil,
 ) {
 	assert(prev.area == next.area, "diff: buffers cover different areas")
 
@@ -68,7 +76,15 @@ diff :: proc(
 					set_link(out, link_url(next, want))
 					link = want
 				}
-				if n.image.id != 0 {
+				if sixels != nil && p.image.id & IMAGE_SIXEL != 0 && !slice.contains(sixels[:], p.image.id) {
+					append(sixels, p.image.id)
+				}
+				if n.image.id & IMAGE_SIXEL != 0 {
+					append(out, ' ')
+					if sixels != nil && !slice.contains(sixels[:], n.image.id) {
+						append(sixels, n.image.id)
+					}
+				} else if n.image.id != 0 {
 					append_placeholder(out, n.image)
 				} else {
 					append(out, ..n.symbol[:n.len])
@@ -153,7 +169,7 @@ update_pen :: proc(out: ^[dynamic]u8, pen: ^Pen, c: ^Cell, depth: style.Color_De
 		want.underline = c.underline
 		want.underline_color = normalize(style.downsample(c.underline_color, depth))
 	}
-	if c.image.id != 0 {
+	if c.image.id != 0 && c.image.id & IMAGE_SIXEL == 0 {
 		// The colors of a placeholder say which image and placement it
 		// belongs to, so they are exact whatever the depth.
 		want = {
