@@ -26,12 +26,18 @@ Cell :: struct {
 	image:     Image_Part, // shown instead of the symbol when its id isn't 0
 }
 
+// Marks an Image_Part id as a sixel image's.
+IMAGE_SIXEL :: u32(1) << 31
+
 // The most rows or columns of cells an image can cover.
 MAX_IMAGE_CELLS :: 297
 
 // One cell of an image the terminal shows itself (kitty graphics protocol):
 // the part at `col`, `row` of image `id` scaled to `cols` × `rows` cells.
 // Such a cell is drawn, covered, clipped and compared like any other.
+//
+// An id with IMAGE_SIXEL set is a sixel image instead: diff leaves its
+// cells blank and reports the image, to be drawn over them after the text.
 Image_Part :: struct {
 	id:         u32, // 1 ..= 0xffffff, 0 for none
 	cols, rows: u16,
@@ -256,7 +262,7 @@ set_string :: proc(b: ^Buffer, x, y: int, s: string, st: style.Style = {}, max_w
 // Text drawn there later covers it. Nothing is drawn if the area is larger
 // than MAX_IMAGE_CELLS either way.
 set_image :: proc(b: ^Buffer, area: Rect, id: u32) {
-	if id == 0 || id > 0xffffff || area.width > MAX_IMAGE_CELLS || area.height > MAX_IMAGE_CELLS {
+	if base := id &~ IMAGE_SIXEL; base == 0 || base > 0xffffff || area.width > MAX_IMAGE_CELLS || area.height > MAX_IMAGE_CELLS {
 		return
 	}
 	r := layout.rect_intersection(area, b.clip)
