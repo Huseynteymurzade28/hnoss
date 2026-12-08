@@ -1,5 +1,6 @@
 package tests
 
+import "base:runtime"
 import "core:math"
 import "core:os"
 import "core:strings"
@@ -3876,4 +3877,139 @@ widget_date_picker :: proc(t: ^testing.T) {
 	testing.expect(t, widgets.date_picker(ui, area, &dp, opts))
 	testing.expect_value(t, dp.selected, widgets.Date{2026, 12, 15})
 	testing.expect(t, !dp.open)
+}
+
+@(private = "file")
+MD_SAMPLE :: "# Title\n\nSome **bold** and *it*, `code`,\na [link](https://x.org).\n\n- one\n- two\n  - deep\n- [x] done\n\n> quoted\n\n```odin\nx := 1 // c\n```\n\n| A | B |\n|---|--:|\n| a | 22 |\n\n---\nend\n"
+
+@(test)
+widget_markdown :: proc(t: ^testing.T) {
+	hs := harness(24, 22)
+	doc: widgets.Markdown
+	widgets.markdown_parse(&doc, MD_SAMPLE)
+	defer widgets.markdown_destroy(&doc)
+
+	ui := frame(hs)
+	// Drawing allocates nothing but temp memory.
+	{
+		context.allocator = runtime.panic_allocator()
+		testing.expect_value(t, widgets.markdown_view(ui, {0, 0, 24, 22}, &doc), 21)
+	}
+	expect_screen(t, &hs.buf, `
+		Title
+		━━━━━━━━━━━━━━━━━━━━━━━━
+
+		Some bold and it, code,
+		a link.
+
+		• one
+		• two
+		  ◦ deep
+		☑ done
+
+		│ quoted
+
+		 x := 1 // c
+
+		A   B
+		a  22
+
+		────────────────────────
+
+		end
+	`)
+	has :: proc(hs: ^Harness, x, y: int, st: style.Style) -> bool {
+		return cell_has_style(buffer.get(&hs.buf, x, y), st)
+	}
+	testing.expect(t, has(hs, 0, 0, {add = {.Bold}}))             // the heading
+	testing.expect(t, has(hs, 5, 3, {add = {.Bold}}) && !has(hs, 4, 3, {add = {.Bold}}))
+	testing.expect(t, has(hs, 14, 3, {add = {.Italic}}))
+	testing.expect(t, has(hs, 18, 3, {bg = .Bright_Black}))       // `code`
+	testing.expect(t, has(hs, 2, 4, {fg = .Cyan, add = {.Underlined}}))
+	testing.expect_value(t, buffer.link_url(&hs.buf, buffer.get(&hs.buf, 3, 4).link), "https://x.org")
+	testing.expect(t, has(hs, 0, 6, {fg = .Cyan}))                // the bullet
+	testing.expect(t, has(hs, 0, 11, {fg = .Bright_Black}))       // the quote's bar
+	testing.expect(t, has(hs, 2, 11, {fg = .Bright_Black}))       // quoted text is muted
+	testing.expect(t, has(hs, 8, 13, {fg = .Bright_Black, bg = .Bright_Black, add = {.Italic}})) // an Odin comment
+	testing.expect(t, has(hs, 20, 13, {bg = .Bright_Black}))      // the block's background
+	testing.expect(t, !has(hs, 0, 16, {bg = .Cyan}))              // no selected row in a table
+	testing.expect_value(t, widgets.markdown_height(&doc, 24), 21)
+	testing.expect_value(t, widgets.markdown_height(&doc, 10), 23)
+
+	// Re-parsing replaces the document.
+	widgets.markdown_parse(&doc, "Hello")
+	ui = frame(hs)
+	testing.expect_value(t, widgets.markdown_view(ui, {0, 0, 24, 22}, &doc), 1)
+	expect_screen(t, &hs.buf, `
+		Hello
+	`)
+}
+
+@(test)
+widget_markdown_scrolls :: proc(t: ^testing.T) {
+	hs := harness(20, 4)
+	doc: widgets.Markdown
+	widgets.markdown_parse(&doc, "a\n\nb\n\nc\n\nd\n\ne")
+	defer widgets.markdown_destroy(&doc)
+	st: widgets.Scroll_State
+
+	ui := frame(hs, key(.Down), key(.Down))
+	widgets.focus(ui, &st)
+	testing.expect_value(t, widgets.markdown_view(ui, {0, 0, 20, 4}, &doc, &st, {scrollbar = true}), 9)
+	testing.expect_value(t, st.offset, 2)
+	expect_rows(t, screen_rows(&hs.buf), "b                  │", "                   ┃", "c                  │", "                   │")
+	ui = frame(hs, key(.End))
+	widgets.markdown_view(ui, {0, 0, 20, 4}, &doc, &st, {scrollbar = true})
+	testing.expect_value(t, st.offset, 5)
+	ui = frame(hs, input.Mouse{kind = .Scroll, button = .Wheel_Up, x = 1, y = 1})
+	widgets.markdown_view(ui, {0, 0, 20, 4}, &doc, &st)
+	testing.expect_value(t, st.offset, 2)
+	// max_width keeps lines short.
+	widgets.markdown_parse(&doc, "one two three four")
+	ui = frame(hs)
+	widgets.markdown_view(ui, {0, 0, 20, 4}, &doc, nil, {max_width = 9})
+	expect_rows(t, screen_rows(&hs.buf), "one two", "three", "four", "")
+}
+
+@(test)
+widget_markdown_inline :: proc(t: ^testing.T) {
+	hs := harness(40, 3)
+	doc: widgets.Markdown
+	defer widgets.markdown_destroy(&doc)
+	show :: proc(hs: ^Harness, doc: ^widgets.Markdown, src: string) -> string {
+		widgets.markdown_parse(doc, src)
+		ui := frame(hs)
+		widgets.markdown_view(ui, {0, 0, 40, 3}, doc)
+		return screen_rows(&hs.buf)[0]
+	}
+	testing.expect_value(t, show(hs, &doc, `5 * 3 * 2 and \*not\* snake_case_name`), "5 * 3 * 2 and *not* snake_case_name")
+	testing.expect_value(t, show(hs, &doc, "``a ` b`` ~one~ ![logo](l.png) <b>"), "a ` b ~one~ logo <b>")
+	testing.expect_value(t, show(hs, &doc, "### Third ###"), "Third")
+	testing.expect_value(t, show(hs, &doc, "<mailto:me@x.org> [a [b] c](u)"), "me@x.org a [b] c")
+	testing.expect_value(t, buffer.link_url(&hs.buf, buffer.get(&hs.buf, 9, 0).link), "u")
+	testing.expect_value(t, show(hs, &doc, "**bold\nstill** no"), "bold still no")
+	expect_style(t, &hs.buf, {add = {.Bold}}, `
+		#### #####
+	`)
+	testing.expect_value(t, show(hs, &doc, "    indented code"), " indented code")
+	testing.expect_value(t, show(hs, &doc, "3) three\n10. ten"), "3) three")
+	testing.expect_value(t, show(hs, &doc, ""), "")
+}
+
+@(test)
+widget_table_no_selection :: proc(t: ^testing.T) {
+	hs := harness(10, 3)
+	cols := []widgets.Column{{title = "A", width = 3}}
+	rows := [][]string{{"x"}, {"y"}}
+	st: widgets.Table_State
+	ui := frame(hs, key(.Down), move(1, 2))
+	widgets.focus(ui, &st)
+	widgets.table(ui, {0, 0, 10, 3}, cols, rows, &st, {no_selection = true})
+	testing.expect_value(t, st.selected, 0)
+	testing.expect_value(t, len(widgets.unhandled(ui)), 2)
+	// No row is selected or hovered (the header is cyan already).
+	for y in 1 ..< 3 {
+		testing.expect(t, !cell_has_style(buffer.get(&hs.buf, 0, y), {bg = .Cyan}))
+		testing.expect(t, !cell_has_style(buffer.get(&hs.buf, 0, y), {fg = .Cyan}))
+	}
 }

@@ -29,6 +29,7 @@ Table_Options :: struct {
 	sortable:   bool, // a header click or < > I sort (see Table_State.sort)
 	hscrollbar: bool, // a scrollbar along the bottom when the columns don't fit
 	frozen:     int,  // the first columns stay in place while the rest scroll sideways
+	no_selection: bool, // a read-only grid: no row is selected or hovered, the keys that would move them are left alone
 }
 
 // How far ← → scroll a table that is wider than its area.
@@ -178,7 +179,9 @@ table :: proc(ui: ^Ui, area: Rect, columns: []Column, rows: [][]string, state: ^
 	}
 
 	old := state.selected
-	select_rows(ui, &state.list, body, 1, len(rows))
+	if !opts.no_selection {
+		select_rows(ui, &state.list, body, 1, len(rows))
+	}
 
 	// Draws column `c`'s cell on row `y` (the header when `rows` is nil),
 	// clipped to the frozen or the scrolled part.
@@ -210,12 +213,12 @@ table :: proc(ui: ^Ui, area: Rect, columns: []Column, rows: [][]string, state: ^
 	}
 
 	row_style := ui.theme.selected if focused(ui, state) else ui.theme.selected_unfocused
-	hot := hover_row(ui, state, body, state.offset)
+	hot := hover_row(ui, state, body, state.offset) if !opts.no_selection else -1
 	for r in state.offset ..< min(state.offset + body.height, len(rows)) {
 		y := body.y + r - state.offset
 		base := ui.theme.text
 		buffer.set_clip(ui.buf, clip)
-		if r == state.selected {
+		if r == state.selected && !opts.no_selection {
 			buffer.fill(ui.buf, {body.x, y, body.width, 1}, row_style)
 		} else if r == hot {
 			buffer.fill(ui.buf, {body.x, y, body.width, 1}, ui.theme.hover)
