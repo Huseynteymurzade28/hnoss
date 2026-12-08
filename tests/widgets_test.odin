@@ -3720,3 +3720,160 @@ context_menu_after_a_list_and_a_tree :: proc(t: ^testing.T) {
 	testing.expect_value(t, tree.selected, 4) // README.md, after the closed src
 	testing.expect(t, ctx.open)
 }
+
+@(test)
+date_arithmetic :: proc(t: ^testing.T) {
+	testing.expect_value(t, widgets.date_add_days({2026, 12, 31}, 1), widgets.Date{2027, 1, 1})
+	testing.expect_value(t, widgets.date_add_days({2024, 3, 1}, -1), widgets.Date{2024, 2, 29})
+	testing.expect_value(t, widgets.date_add_months({2026, 1, 31}, 1), widgets.Date{2026, 2, 28})
+	testing.expect_value(t, widgets.date_add_months({2024, 1, 31}, 1), widgets.Date{2024, 2, 29})
+	testing.expect_value(t, widgets.date_add_months({2026, 1, 15}, -1), widgets.Date{2025, 12, 15})
+	testing.expect_value(t, widgets.date_add_months({2026, 12, 15}, 13), widgets.Date{2028, 1, 15})
+	testing.expect_value(t, widgets.date_add_months({2026, 3, 15}, -27), widgets.Date{2023, 12, 15})
+	testing.expect_value(t, widgets.date_diff({2026, 12, 8}, {2027, 1, 8}), 31)
+	testing.expect_value(t, widgets.date_diff({2024, 3, 1}, {2024, 2, 1}), -29)
+	testing.expect_value(t, widgets.date_weekday({2026, 12, 8}), .Tuesday)
+	testing.expect_value(t, widgets.date_string({2026, 3, 5}), "2026-03-05")
+	testing.expect_value(t, widgets.date_string({}), "")
+	testing.expect(t, !widgets.date_valid({}))
+	testing.expect(t, !widgets.date_valid({2026, 2, 30}))
+	testing.expect(t, widgets.date_valid(widgets.local_today()))
+}
+
+@(test)
+widget_calendar :: proc(t: ^testing.T) {
+	hs := harness(21, 8)
+	area := widgets.Rect{0, 0, 21, 8}
+	today := widgets.Date{2026, 12, 8}
+	events := []widgets.Date{{2026, 12, 24}, {2027, 1, 1}}
+	cal: widgets.Calendar_State
+
+	// The cursor starts on today; nothing is chosen yet.
+	ui := frame(hs)
+	testing.expect(t, !widgets.calendar(ui, area, &cal, {today = today, marked = events}))
+	testing.expect_value(t, cal.cursor, today)
+	expect_screen(t, &hs.buf, `
+		‹   December 2026   ›
+		Mo Tu We Th Fr Sa Su
+		30  1  2  3  4  5  6
+		 7  8  9 10 11 12 13
+		14 15 16 17 18 19 20
+		21 22 23 24•25 26 27
+		28 29 30 31  1• 2  3
+		 4  5  6  7  8  9 10
+	`)
+	expect_style(t, &hs.buf, {fg = .Cyan, add = {.Bold}}, `
+
+
+
+		   ##
+	`)
+
+	// Keys move the cursor: a day, a week, a month; Enter chooses.
+	ui = frame(hs, key(.Right), key(.Down), key(.Page_Down))
+	widgets.focus(ui, &cal)
+	testing.expect(t, !widgets.calendar(ui, area, &cal, {today = today}))
+	testing.expect_value(t, cal.cursor, widgets.Date{2027, 1, 16})
+	ui = frame(hs, key(.End), key(.Page_Up, {.Shift}), key(.Enter))
+	testing.expect(t, widgets.calendar(ui, area, &cal, {today = today}))
+	testing.expect_value(t, cal.selected, widgets.Date{2026, 1, 31})
+	testing.expect_value(t, len(widgets.unhandled(ui)), 0)
+	ui = frame(hs, ch('t'), key(.Home), ch('l'), ch('j'), ch(' '))
+	testing.expect(t, widgets.calendar(ui, area, &cal, {today = today}))
+	testing.expect_value(t, cal.selected, widgets.Date{2026, 12, 9})
+
+	// Sunday first, with the caller's names.
+	names := widgets.Calendar_Options{today = today, sunday_first = true}
+	names.months[11] = "Dekabr"
+	names.weekdays = {"Be", "Ça", "Ç", "Ca", "C", "Ş", "B"}
+	ui = frame(hs)
+	widgets.calendar(ui, area, &cal, names)
+	expect_rows(t, screen_rows(&hs.buf)[:3], "‹    Dekabr 2026    ›", "B  Be Ça Ç  Ca C  Ş", "29 30  1  2  3  4  5")
+
+	// A click on a day chooses it, even in the next month; ‹ › and the wheel turn the month.
+	ui = frame(hs, click(13, 7))
+	testing.expect(t, widgets.calendar(ui, area, &cal, {today = today}))
+	testing.expect_value(t, cal.selected, widgets.Date{2027, 1, 8})
+	testing.expect_value(t, cal.cursor.month, 1)
+	ui = frame(hs, click(0, 0), click(0, 0), input.Mouse{kind = .Scroll, button = .Wheel_Down, x = 5, y = 4})
+	testing.expect(t, !widgets.calendar(ui, area, &cal, {today = today}))
+	testing.expect_value(t, cal.cursor, widgets.Date{2026, 12, 8})
+	ui = frame(hs, click(20, 0))
+	widgets.calendar(ui, area, &cal, {today = today})
+	testing.expect_value(t, cal.cursor, widgets.Date{2027, 1, 8})
+
+	// Unfocused, keys are left alone.
+	ui = frame(hs, key(.Right))
+	widgets.focus(ui, nil)
+	widgets.calendar(ui, area, &cal, {today = today})
+	testing.expect_value(t, len(widgets.unhandled(ui)), 1)
+}
+
+@(test)
+widget_date_picker :: proc(t: ^testing.T) {
+	hs := harness(26, 12)
+	area := widgets.Rect{1, 0, 14, 1}
+	opts := widgets.Calendar_Options{today = {2026, 12, 8}, placeholder = "Pick a day"}
+	dp: widgets.Calendar_State
+
+	ui := frame(hs)
+	widgets.focus(ui, &dp)
+	testing.expect(t, !widgets.date_picker(ui, area, &dp, opts))
+	widgets.end(ui)
+	expect_rows(t, screen_rows(&hs.buf)[:1], "  Pick a day ▾")
+
+	// Enter opens it under the field, on today.
+	ui = frame(hs, key(.Enter))
+	widgets.date_picker(ui, area, &dp, opts)
+	widgets.end(ui)
+	testing.expect(t, dp.open)
+	expect_screen(t, &hs.buf, `
+		  Pick a day ▴
+		 ╭─────────────────────╮
+		 │‹   December 2026   ›│
+		 │Mo Tu We Th Fr Sa Su │
+		 │30  1  2  3  4  5  6 │
+		 │ 7  8  9 10 11 12 13 │
+		 │14 15 16 17 18 19 20 │
+		 │21 22 23 24 25 26 27 │
+		 │28 29 30 31  1  2  3 │
+		 │ 4  5  6  7  8  9 10 │
+		 ╰─────────────────────╯
+	`)
+
+	// While open it takes every event; Enter chooses and closes.
+	ui = frame(hs, key(.Right), ch('q'))
+	testing.expect(t, !widgets.date_picker(ui, area, &dp, opts))
+	testing.expect_value(t, len(widgets.unhandled(ui)), 0)
+	ui = frame(hs, key(.Enter))
+	testing.expect(t, widgets.date_picker(ui, area, &dp, opts))
+	testing.expect(t, !dp.open)
+	testing.expect_value(t, dp.selected, widgets.Date{2026, 12, 9})
+	widgets.end(ui)
+	expect_rows(t, screen_rows(&hs.buf)[:2], "  2026-12-09 ▾", "")
+
+	// Esc closes without choosing; a click outside too; ‹ keeps it open.
+	ui = frame(hs, click(3, 0))
+	widgets.date_picker(ui, area, &dp, opts)
+	testing.expect_value(t, dp.cursor, widgets.Date{2026, 12, 9})
+	ui = frame(hs, key(.Left), key(.Esc), key(.Enter))
+	testing.expect(t, !widgets.date_picker(ui, area, &dp, opts))
+	testing.expect(t, !dp.open)
+	ui = frame(hs, key(.Enter))
+	widgets.date_picker(ui, area, &dp, opts)
+	ui = frame(hs, click(2, 2))
+	widgets.date_picker(ui, area, &dp, opts)
+	testing.expect(t, dp.open)
+	testing.expect_value(t, dp.cursor.month, 11)
+	ui = frame(hs, click(25, 11))
+	testing.expect(t, !widgets.date_picker(ui, area, &dp, opts))
+	testing.expect(t, !dp.open)
+
+	// A click on a day chooses it.
+	ui = frame(hs, key(.Enter))
+	widgets.date_picker(ui, area, &dp, opts)
+	ui = frame(hs, click(5, 6))
+	testing.expect(t, widgets.date_picker(ui, area, &dp, opts))
+	testing.expect_value(t, dp.selected, widgets.Date{2026, 12, 15})
+	testing.expect(t, !dp.open)
+}
