@@ -30,6 +30,7 @@
 	<a href="#split_pane">split_pane</a>
 	<a href="#log_view">log_view</a>
 	<a href="#code_view">code_view</a>
+	<a href="#markdown">markdown_view</a>
 	<h4>Selection</h4>
 	<a href="#list">list</a>
 	<a href="#table">table</a>
@@ -183,6 +184,26 @@ hnoss.code_view(ui, inner, script, &amp;st2, {language = &amp;lua})</code></pre>
 <p>Theme: <code>line_number</code>, <code>current_line</code>, <code>code_keyword</code>, <code>code_type</code>, <code>code_string</code>, <code>code_number</code>, <code>code_comment</code>, <code>diff_add</code>, <code>diff_remove</code>, set in every preset.</p>
 </div>
 
+<h2 id="markdown">markdown_view</h2>
+<div class="widget">
+<div class="sig">markdown_view :: proc(ui: ^Ui, area: Rect, doc: ^Markdown, state: ^Scroll_State = nil, opts := Markdown_Options{}) -&gt; (lines: int)</div>
+<p>A Markdown document wrapped to the area, for help screens and README previews. <code>markdown_parse(&amp;doc, src)</code> parses it once into the <code>Markdown</code>'s own arena (the text is copied); call it again when the text changes and free it with <code>markdown_destroy</code>. Drawing it allocates nothing on the heap: the layout is kept, and redone only when the width changes. Returns the number of lines.</p>
+<p>It understands ATX and setext headings (levels 1 and 2 get a rule under them), paragraphs with hard breaks, <b>**bold**</b>, <i>*italic*</i>, <code>~~struck~~</code>, <code>`code`</code>, <code>[links](url)</code> and <code>&lt;autolinks&gt;</code> as OSC 8 hyperlinks, images as their alt text, backslash escapes; bulleted, numbered and task lists nested by indentation; nested <code>&gt;</code> quotes; fenced and indented code blocks, highlighted like <a href="#code_view">code_view</a> when the fence names a language it knows (odin, c, go, python, js/ts, sh); rules; GFM tables, drawn by <a href="#table">table</a> with <code>no_selection</code>. HTML is shown as text.</p>
+<p>With a state it scrolls; without one it draws from the top, so it can go in a <a href="#scroll_view">scroll_view</a> whose content height is <code>markdown_height(&amp;doc, width)</code>.</p>
+<img src="widgets/markdown.svg" alt="markdown_view">
+<p class="keys">Keys (focused, with a state): <kbd>↑</kbd> <kbd>↓</kbd> <kbd>PgUp</kbd> <kbd>PgDn</kbd> <kbd>Home</kbd> <kbd>End</kbd> · the wheel scrolls · a click focuses.</p>
+<table class="ref">
+<tr><td><code>scrollbar</code></td><td>in the rightmost column, when the text overflows</td></tr>
+<tr><td><code>max_width</code></td><td>lines no wider than this, for reading; 0: the whole area</td></tr>
+</table>
+<pre><code>help: hnoss.Markdown
+hnoss.markdown_parse(&amp;help, #load(<span class="s">"help.md"</span>, string))
+<span class="k">defer</span> hnoss.markdown_destroy(&amp;help)
+...
+hnoss.markdown_view(ui, inner, &amp;help, &amp;help_scroll, {scrollbar = <span class="k">true</span>, max_width = 72})</code></pre>
+<p>Theme: <code>title</code> and <code>accent</code> (headings), <code>border</code> (rules, quote bars), <code>muted</code> (quotes), <code>accent</code> (bullets, links), <code>check</code> (done tasks), <code>current_line</code> (code background), the <code>code_*</code> colors.</p>
+</div>
+
 <h2 id="list">list</h2>
 <div class="widget">
 <div class="sig">list :: proc(ui: ^Ui, area: Rect, items: []string, state: ^List_State, opts := List_Options{}) -&gt; (changed: bool)</div>
@@ -219,6 +240,7 @@ hnoss.table(ui, inner, cols, rows, &amp;state, {scrollbar = <span class="k">true
 <tr><td><code>gap</code></td><td>cells between columns (default 1)</td></tr>
 <tr><td><code>sortable</code></td><td>header clicks and <kbd>&lt;</kbd> <kbd>&gt;</kbd> <kbd>I</kbd> set the sort</td></tr>
 <tr><td><code>frozen</code></td><td>the first columns stay while the rest scroll sideways</td></tr>
+<tr><td><code>no_selection</code></td><td>a read-only grid: no row is selected or hovered, and the keys that would move the selection are left to the app</td></tr>
 <tr><th>Column</th><th></th></tr>
 <tr><td><code>title</code> · <code>width</code> · <code>align</code></td><td>markup · a split size · of the title and cells</td></tr>
 <tr><td><code>min_width</code></td><td>for a <code>percent()</code> / <code>fill()</code> column: the least it gets before the table scrolls sideways</td></tr>

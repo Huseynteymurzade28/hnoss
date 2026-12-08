@@ -122,6 +122,12 @@ UNDO_LIMIT :: widgets.UNDO_LIMIT
 text_area :: widgets.text_area
 Text_Area_Options :: widgets.Text_Area_Options
 code_view :: widgets.code_view
+markdown_view :: widgets.markdown_view
+markdown_parse :: widgets.markdown_parse
+markdown_destroy :: widgets.markdown_destroy
+markdown_height :: widgets.markdown_height
+Markdown :: widgets.Markdown
+Markdown_Options :: widgets.Markdown_Options
 code_line_count :: widgets.code_line_count
 Code_State :: widgets.Code_State
 Code_Options :: widgets.Code_Options
