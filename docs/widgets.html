@@ -53,6 +53,7 @@
 	<a href="#checkbox">checkbox · toggle · radio</a>
 	<a href="#button">button</a>
 	<a href="#select">select</a>
+	<a href="#calendar">calendar · date_picker</a>
 	<a href="#slider">slider · number_input</a>
 	<a href="#form">form validation</a>
 	<h4>Overlays</h4>
@@ -514,6 +515,25 @@ hnoss.focus_order(ui, {&amp;save, &amp;cancel})
     load_weather(cities[city.selected])
 }</code></pre>
 <p>Theme: <code>button</code>, <code>button_focused</code> for the field; <code>modal</code>, <code>border_focused</code>, <code>selected</code> for the options. Calling <code>widgets.begin</code> yourself (without <code>hnoss.ui</code>)? Call <code>widgets.end(ui)</code> before rendering, or the options aren't drawn.</p>
+</div>
+
+<h2 id="calendar">calendar · date_picker</h2>
+<div class="widget">
+<div class="sig">calendar :: proc(ui: ^Ui, area: Rect, state: ^Calendar_State, opts := Calendar_Options{}) -&gt; (changed: bool)
+date_picker :: proc(ui: ^Ui, area: Rect, state: ^Calendar_State, opts := Calendar_Options{}) -&gt; (changed: bool)</div>
+<p>A <b>calendar</b> is a month grid, <code>CALENDAR_WIDTH</code> × <code>CALENDAR_HEIGHT</code> (21 × 8) cells: the month and year between <code>‹</code> <code>›</code>, the day names, and six weeks with the neighbouring months' days dimmed. A bigger <code>area</code> keeps it at the top, centered. Today is in the accent color, the chosen day (<code>state.selected</code>) in <code>selected_unfocused</code>, and the cursor, while focused, in <code>selected</code>; days in <code>opts.marked</code> (events) get a dot after the number. The cursor's month is the one shown. A <b>date_picker</b> is a field showing the chosen day as <code>2026-12-08</code> (or <code>opts.placeholder</code>) that opens the same calendar over everything else, like a <a href="#select">select</a>: while open it takes all of the frame's input, and choosing a day closes it. Both return <code>true</code> when <code>state.selected</code> changed.</p>
+<p>A <code>Date</code> is <code>core:time/datetime</code>'s <code>{year, month, day}</code>; the zero value is no day. <code>date_add_days</code>, <code>date_add_months</code> (Jan 31 + 1 month is Feb 28/29), <code>date_diff</code>, <code>date_weekday</code>, <code>date_valid</code> and <code>date_string</code> work on them; <code>local_today</code> is today in the local time zone, which is also what <code>opts.today</code> defaults to.</p>
+<img src="widgets/calendar.svg" alt="calendar and an open date_picker">
+<p class="keys">Calendar (focused) and an open picker: <kbd>←</kbd> <kbd>→</kbd> (<kbd>h</kbd> <kbd>l</kbd>) a day · <kbd>↑</kbd> <kbd>↓</kbd> (<kbd>k</kbd> <kbd>j</kbd>) a week · <kbd>PgUp</kbd> <kbd>PgDn</kbd> a month · <kbd>Shift</kbd>+<kbd>PgUp</kbd>/<kbd>PgDn</kbd> a year · <kbd>Home</kbd> <kbd>End</kbd> the month's first and last day · <kbd>t</kbd> today · <kbd>Enter</kbd> <kbd>Space</kbd> or a click on a day chooses · a click on <code>‹</code> <code>›</code> or the wheel turns the month. Picker: <kbd>Enter</kbd> <kbd>Space</kbd> · click to open; <kbd>Esc</kbd> or a click outside closes.</p>
+<table class="ref">
+<tr><td><code>Calendar_State</code></td><td><code>selected</code>, <code>cursor</code> (zero: the chosen day, or today), <code>open</code> (date_picker)</td></tr>
+<tr><td><code>Calendar_Options</code></td><td><code>sunday_first</code>, <code>today</code>, <code>marked</code>, <code>months</code> (12 names, January first), <code>weekdays</code> (7 two-column names, Monday first; <code>""</code> keeps the English one), <code>placeholder</code></td></tr>
+</table>
+<pre><code>due: hnoss.Calendar_State
+<span class="k">if</span> hnoss.date_picker(ui, row, &amp;due, {marked = holidays, placeholder = <span class="s">"[dim]due date[/]"</span>}) {
+    task.due = due.selected
+}</code></pre>
+<p>Theme: <code>title</code>, <code>muted</code>, <code>text</code>, <code>accent</code> (today), <code>selected</code>, <code>selected_unfocused</code>, <code>warning</code> (the dot), <code>hover</code>; the picker's field and popup like <a href="#select">select</a>.</p>
 </div>
 
 <h2 id="slider">slider · number_input</h2>

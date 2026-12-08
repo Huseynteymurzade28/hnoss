@@ -47,11 +47,12 @@ Ui :: struct {
 }
 
 // A popup to draw on top of the frame once every widget is drawn: a
-// select's options or an open menu.
+// select's options, an open menu or a date picker's calendar.
 @(private)
 Overlay :: union {
 	List_Overlay,
 	Menu_Overlay,
+	Calendar_Overlay,
 }
 
 @(private)
@@ -79,6 +80,14 @@ Memory :: struct {
 	clipboard: [dynamic]u8, // what was copied last (see copy_to_clipboard)
 	copied:    bool,        // ...this frame: the Terminal sends it with OSC 52
 	frame:     u64,         // counts the frames: `begin` adds one
+	today:     Today,       // the local date, as calendars last asked for it
+}
+
+// The local date and when it was found (see calendar_today).
+@(private)
+Today :: struct {
+	date: Date,
+	at:   time.Tick,
 }
 
 // A modal darkening what is behind it.
@@ -179,6 +188,8 @@ draw_overlay :: proc(ui: ^Ui, overlay: Overlay) {
 		draw_menu_overlay(ui, o)
 	case List_Overlay:
 		draw_list_overlay(ui, o)
+	case Calendar_Overlay:
+		draw_calendar_overlay(ui, o)
 	}
 }
 
