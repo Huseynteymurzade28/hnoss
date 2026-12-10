@@ -113,7 +113,7 @@ git clone https://github.com/Huseynteymurzade28/hnoss libs/hnoss</code></pre>
     hnoss.mode_supported(c.sync_output)           <span class="c">// .Unknown .Unsupported .Set .Reset .Always_Set .Always_Reset</span>
     c.grapheme_clustering; c.truecolor; c.sixel
 }</code></pre>
-<p>Once all answers are in, a confirmed truecolor upgrades the color depth, and a terminal that names itself as one known for underline shapes turns on <code>.Styled_Underlines</code> (this works through ssh, where <code>TERM_PROGRAM</code> is lost). Answers only ever upgrade, never downgrade, and they leave alone anything chosen with <code>set_color_depth</code> or <code>set_output_features</code>.</p>
+<p>Once all answers are in, a confirmed truecolor upgrades the color depth, and a terminal that supports grapheme clustering turns on <code>.Grapheme_Clusters</code>, and one that names itself as known for underline shapes <code>.Styled_Underlines</code> (this works through ssh, where <code>TERM_PROGRAM</code> is lost). Answers only ever upgrade, never downgrade, and they leave alone anything chosen with <code>set_color_depth</code> or <code>set_output_features</code>.</p>
 <pre><code>term, err := hnoss.init(hnoss.DEFAULT_OPTIONS + {.Mouse_Capture})</code></pre>
 <p>The terminal is restored by <code>deinit</code>, when <code>main</code> returns, and on signals and crashes. For panics, install the provided assertion handler: it restores the terminal <em>before</em> the panic message is printed, so you can read it:</p>
 <pre><code>context.assertion_failure_proc = hnoss.assertion_failure_proc</code></pre>
@@ -323,6 +323,7 @@ ui := hnoss.ui(f, events, t)</code></pre>
 
 <h2 id="unicode">Unicode</h2>
 <p>Display widths come from a table generated from Unicode 16 data (<code>tools/gen_width.py</code>). Text is handled in grapheme clusters: combining marks, ZWJ sequences (<code>👩‍💻</code>), skin tones (<code>👍🏽</code>) and flags (<code>🇦🇿</code>) each count as one glyph, and wide characters take two cells. Wrapping never splits a glyph, and alignment is computed from what you see, not from bytes.</p>
+<p>Terminals don't agree on the width of flags, ZWJ sequences, skin tones and emoji with a variation selector. Where the terminal supports grapheme clustering (mode <code>?2027</code>), <code>init</code> turns it on and <code>deinit</code> off again. Elsewhere hnoss lays them out the same and puts the cursor back in place after each one, so a terminal that measures differently may draw that glyph differently but nothing after it shifts.</p>
 </main>
 </div>
 

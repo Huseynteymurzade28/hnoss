@@ -134,3 +134,12 @@ caps_dcs_at_the_length_limit :: proc(t: ^testing.T) {
 		}
 	}
 }
+
+@(test)
+caps_grapheme_clustering_is_an_output_feature :: proc(t: ^testing.T) {
+	for state in input.Mode_State {
+		caps := input.Caps{grapheme_clustering = state}
+		_, f := hnoss.upgrade_from_caps(&caps, .Ansi256, {})
+		testing.expect_value(t, .Grapheme_Clusters in f, state == .Set || state == .Reset || state == .Always_Set)
+	}
+}

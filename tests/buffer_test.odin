@@ -224,3 +224,28 @@ clip_limits_drawing :: proc(t: ^testing.T) {
 	buffer.reset(&b)
 	testing.expect_value(t, b.clip, b.area)
 }
+
+@(test)
+diff_keeps_unsettled_widths_in_place :: proc(t: ^testing.T) {
+	run :: proc(before, after: string, features: buffer.Output_Features) -> string {
+		prev, next: buffer.Buffer
+		buffer.init(&prev, {0, 0, 8, 1}, context.temp_allocator)
+		buffer.init(&next, {0, 0, 8, 1}, context.temp_allocator)
+		buffer.set_string(&prev, 0, 0, before)
+		buffer.set_string(&next, 0, 0, after)
+		out := make([dynamic]u8, context.temp_allocator)
+		buffer.diff(&prev, &next, &out, features = features)
+		return string(out[:])
+	}
+	PC :: "👩\u200d💻"
+	// Clustering terminal: like any wide character.
+	testing.expect_value(t, run("", PC + "ab", {.Grapheme_Clusters}), "\x1b[1;1H" + PC + "ab")
+	// Otherwise: clear both cells, draw, then move to where the text goes on.
+	testing.expect_value(t, run("", PC + "ab", {}), "\x1b[1;1H  \x1b[1;1H" + PC + "\x1b[1;3Hab")
+	// It may spill over two more cells; they are redrawn though unchanged.
+	testing.expect_value(t, run("..abcd", PC + "abcd", {}), "\x1b[1;1H  \x1b[1;1H" + PC + "\x1b[1;3Hab")
+	// At the right edge it must not wrap.
+	testing.expect_value(t, run("......", "......" + PC, {}), "\x1b[1;7H  \x1b[1;7H\x1b[?7l" + PC + "\x1b[?7h")
+	// Unchanged: nothing to do.
+	testing.expect_value(t, run(PC + "ab", PC + "ab", {}), "")
+}

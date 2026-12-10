@@ -111,6 +111,18 @@ POP_TITLE  :: "\x1b[23;0t"
 ENABLE_MOUSE  :: "\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h"
 DISABLE_MOUSE :: "\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l"
 
+// Mode 2027: the terminal measures whole grapheme clusters.
+// https://github.com/contour-terminal/terminal-unicode-core
+ENABLE_GRAPHEME_CLUSTERS  :: "\x1b[?2027h"
+DISABLE_GRAPHEME_CLUSTERS :: "\x1b[?2027l"
+
+// Turns mode 2027 on (with the next flush). restore_terminal turns it off
+// again, so only call it if it was off.
+enable_grapheme_clusters :: proc(b: ^Backend) {
+	write(b, ENABLE_GRAPHEME_CLUSTERS)
+	intrinsics.atomic_store(&g_state.clusters, true)
+}
+
 // Tells restore_terminal which screen rows (0-based) the inline area covers,
 // so that the cursor ends up after it, or at its start with Inline_Clear.
 set_inline_rows :: proc "contextless" (b: ^Backend, top, bottom: int) {
