@@ -102,6 +102,7 @@ git clone https://github.com/Huseynteymurzade28/hnoss libs/hnoss</code></pre>
 <tr><td><code>.Kitty_Keyboard</code></td><td>on</td><td>Ask for the <a href="https://sw.kovidgoyal.net/kitty/keyboard-protocol/">kitty keyboard protocol</a>: unambiguous keys and instant <kbd>Esc</kbd>. Ignored by terminals that don't support it; <code>term.kitty_keyboard</code> tells you whether it is active.</td></tr>
 <tr><td><code>.Focus_Events</code></td><td>off</td><td>Report when the terminal window gains or loses focus, as <code>Focus</code> events (e.g. to pause an animation).</td></tr>
 <tr><td><code>.Ctrl_Z_Suspends</code></td><td>on</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> suspends the app like in a shell: the terminal is restored and the process stops; <code>fg</code> brings it back with a full redraw. The key is not reported. Leave it out if you want <kbd>Ctrl</kbd>+<kbd>Z</kbd> yourself (e.g. for undo); <code>hnoss.suspend(&amp;term)</code> does the same on demand.</td></tr>
+<tr><td><code>.Inline_Clear</code></td><td>off</td><td>In <a href="#inline">inline mode</a>, erase the area on exit instead of leaving the last frame.</td></tr>
 <tr><td><code>.Query_Caps</code></td><td>on</td><td>Ask the terminal what it supports (see below) instead of only guessing from the environment.</td></tr>
 </table>
 <h3 id="caps">What the terminal supports</h3>
@@ -122,6 +123,14 @@ hnoss.set_clipboard(&amp;term, selected)       <span class="c">// OSC 52 copy, w
 f.cursor = {x, y, true, .Bar, false}       <span class="c">// shape: .Default, .Block, .Underline, .Bar; blink</span></code></pre>
 <p>Text inputs show a bar cursor. The cursor shape is reset on exit.</p>
 <div class="note">Raw mode turns off signal generation, so <kbd>Ctrl</kbd>+<kbd>C</kbd> arrives as a key (<code>hnoss.is_char(ev, 'c', {.Ctrl})</code>) and your app decides what it means. A SIGINT sent from outside still restores the terminal. <kbd>Ctrl</kbd>+<kbd>Z</kbd> is handled for you unless you drop <code>.Ctrl_Z_Suspends</code>.</div>
+
+<h3 id="inline">Inline mode</h3>
+<p>Give <code>init</code> an <code>inline_height</code> and the program draws in that many lines below the shell prompt instead of taking over the screen: a progress display, a small picker. On exit the last frame stays and the prompt comes back after it; add <code>.Inline_Clear</code> to erase it instead.</p>
+<pre><code>term, err := hnoss.init(inline_height = 4)
+<span class="c">// in the loop:</span>
+hnoss.print_above(&amp;term, <span class="s">"[green]✓[/] compiled [b]widgets[/]"</span>)</code></pre>
+<p>Lay out from <code>f.area</code> as usual: it is where the lines are on the screen, so its <code>y</code> is usually not 0, and it can move between frames. It is shorter than asked for if the terminal is. A <code>Resize</code> event still gives the size of the whole terminal.</p>
+<p><code>print_above</code> prints lines above the area, which scroll up into the terminal's scrollback; they appear with the next frame. The text is markup, wrapped to the terminal's width; pass <code>markup = false</code> for text from elsewhere. See <code>examples/inline</code>.</p>
 
 <h2 id="events">Events</h2>
 <p><code>poll_events(&amp;term, timeout_ms)</code> returns every event that arrived, as a slice in the temp allocator:</p>

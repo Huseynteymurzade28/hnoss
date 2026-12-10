@@ -28,6 +28,9 @@ Parser :: struct {
 	// Replies to CAPS_QUERY (see await_replies).
 	caps:             Caps,
 	awaiting_replies: bool,
+	// The reply to CURSOR_QUERY (see await_cursor).
+	awaiting_cursor: bool,
+	cursor_x, cursor_y: int, // 0-based
 }
 
 parser_init :: proc(p: ^Parser, allocator := context.allocator) {
@@ -98,6 +101,9 @@ run :: proc(p: ^Parser, events: ^[dynamic]Event, final: bool, allocator: mem.All
 			break
 		}
 		i += n
+		if p.awaiting_cursor && record_cursor(p, b[i - n:i]) {
+			continue
+		}
 		switch st {
 		case .Event:      append(events, ev)
 		case .Paste_Start: p.in_paste = true

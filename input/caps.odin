@@ -67,6 +67,35 @@ stop_awaiting_replies :: proc(p: ^Parser) {
 	p.awaiting_replies = false
 }
 
+// DSR 6, where the cursor is. The terminal answers CSI row ; col R, which
+// is also what xterm sends for F3 with a modifier (CSI 1 ; 2 R), so it only
+// counts as a reply after `await_cursor`.
+CURSOR_QUERY :: "\x1b[6n"
+
+// The next cursor report goes to Parser.cursor_x / cursor_y, and clears
+// `awaiting_cursor`, instead of being read as a key.
+await_cursor :: proc(p: ^Parser) {
+	p.awaiting_cursor = true
+}
+
+@(private)
+record_cursor :: proc(p: ^Parser, seq: []u8) -> bool {
+	if len(seq) < 6 || seq[0] != 0x1b || seq[1] != '[' || seq[len(seq) - 1] != 'R' {
+		return false
+	}
+	body := seq[2:len(seq) - 1]
+	for c in body {
+		if c != ';' && (c < '0' || c > '9') { return false }
+	}
+	params: [MAX_PARAMS]int
+	if parse_params(body, &params) != 2 || params[0] < 1 || params[1] < 1 {
+		return false
+	}
+	p.cursor_y, p.cursor_x = params[0] - 1, params[1] - 1
+	p.awaiting_cursor = false
+	return true
+}
+
 // Records one reply sequence (all of it, from ESC on).
 @(private)
 record_reply :: proc(p: ^Parser, seq: []u8) {

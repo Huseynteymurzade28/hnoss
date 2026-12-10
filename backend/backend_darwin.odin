@@ -48,6 +48,9 @@ g_state: struct {
 	seq_len:   int,
 	enter:     [128]u8, // escape sequence that turns it on (again, after a stop)
 	enter_len: int,
+	// Inline mode (see set_inline_rows): where the cursor goes on restore.
+	inline_set: bool, // atomic
+	inline_row: int,  // atomic
 }
 
 init :: proc(b: ^Backend, opts := DEFAULT_OPTIONS, allocator := context.allocator) -> (err: Error) {
@@ -87,6 +90,7 @@ init :: proc(b: ^Backend, opts := DEFAULT_OPTIONS, allocator := context.allocato
 	g_state.original = original
 	g_state.raw = make_raw(original)
 	build_sequences(opts)
+	intrinsics.atomic_store(&g_state.inline_set, false)
 	intrinsics.atomic_store(&g_state.resized, false)
 	intrinsics.atomic_store(&g_state.suspended, false)
 	intrinsics.atomic_store(&g_state.resumed, false)
@@ -133,6 +137,10 @@ restore_terminal :: proc "contextless" () {
 		return
 	}
 	write_all(g_state.fd, g_state.seq[:g_state.seq_len])
+	if intrinsics.atomic_load(&g_state.inline_set) {
+		buf: [32]u8
+		write_all(g_state.fd, inline_exit(&buf, intrinsics.atomic_load(&g_state.inline_row)))
+	}
 	posix.tcsetattr(g_state.fd, .TCSANOW, &g_state.original)
 }
 
@@ -301,8 +309,10 @@ build_sequences :: proc "contextless" (opts: Options) {
 	if .Kitty_Keyboard in opts { push_enter(ENABLE_KITTY_KEYBOARD) }
 	if .Focus_Events in opts { push_enter(ENABLE_FOCUS_EVENTS) }
 	push_enter(PUSH_TITLE)
-	push_enter(CLEAR_SCREEN)
-	push_enter(CURSOR_HOME)
+	if .Inline not_in opts {
+		push_enter(CLEAR_SCREEN)
+		push_enter(CURSOR_HOME)
+	}
 
 	g_state.seq_len = 0
 	push_seq(CANCEL_SEQUENCE)
