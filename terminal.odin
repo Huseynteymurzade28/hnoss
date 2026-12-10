@@ -123,11 +123,14 @@ Terminal :: struct {
 	cursor_shape:   [2]u8, // shape and blink last sent with DECSCUSR; {0, 0} = the terminal default
 	title_buf:      [256]u8, // last set_title (truncated), sent again after a suspend
 	title_len:      int,
+
+	// Inline mode (see init); zero without it.
+	inline:         Inline,
 }
 
 // What a frame's draw code works with. Valid between begin_frame and end_frame.
 Frame :: struct {
-	area:   Rect, // the whole terminal
+	area:   Rect, // the whole terminal, or the inline area (then y is usually not 0)
 	buffer: ^Buffer,
 	count:  u64, // frame number, starting at 0
 	cursor: widgets.Cursor, // set it visible to show the terminal cursor there
@@ -135,12 +138,28 @@ Frame :: struct {
 	ui:     ^widgets.Ui, // set by `ui`; end_frame draws its overlay layer
 }
 
-init :: proc(opts := DEFAULT_OPTIONS, allocator := context.allocator) -> (t: Terminal, err: Error) {
+// With an `inline_height` the program draws in that many lines below the
+// shell prompt (fewer if the terminal is smaller) instead of taking over
+// the screen, and the last frame stays there on exit (unless
+// Option.Inline_Clear is set):
+//
+//	term, err := hnoss.init(inline_height = 3)
+//
+// Everything else works the same; just start from `frame.area`, which is
+// where the lines are on the screen, rather than from (0, 0). Print lines
+// above the area with `print_above`.
+init :: proc(opts := DEFAULT_OPTIONS, allocator := context.allocator, inline_height := 0) -> (t: Terminal, err: Error) {
+	options := opts - {.Inline}
+	if inline_height > 0 {
+		options = options - {.Alt_Screen} + {.Inline}
+	}
 	t.allocator = allocator
 	t.esc_timeout_ms = DEFAULT_ESC_TIMEOUT_MS
 	t.color_depth = detect_color_depth()
 	t.output_features = detect_output_features()
-	backend.init(&t.backend, opts, allocator) or_return
+	t.inline.height = max(inline_height, 0)
+	t.inline.above.allocator = allocator
+	backend.init(&t.backend, options, allocator) or_return
 	defer if err != .None { backend.deinit(&t.backend) }
 
 	sz := backend.size(&t.backend) or_return
@@ -158,6 +177,9 @@ init :: proc(opts := DEFAULT_OPTIONS, allocator := context.allocator) -> (t: Ter
 	t.widget_memory.images.next_id = rand.uint32() // other programs' images have ids too
 	if .Query_Caps in opts {
 		query_caps(&t)
+	}
+	if t.inline.height > 0 {
+		inline_start(&t, sz.cols, sz.rows)
 	}
 	return t, .None
 }
@@ -228,6 +250,7 @@ upgrade_from_caps :: proc(caps: ^Caps, depth: Color_Depth, features: Output_Feat
 }
 
 deinit :: proc(t: ^Terminal) {
+	inline_finish(t)
 	for ev in t.early_events {
 		if p, ok := ev.(Paste); ok { delete(p.text, t.allocator) }
 	}
@@ -249,6 +272,9 @@ begin_frame :: proc(t: ^Terminal) -> ^Frame {
 	check_resumed(t)
 	if sz, err := backend.size(&t.backend); err == .None {
 		area := Rect{0, 0, sz.cols, sz.rows}
+		if t.inline.height > 0 {
+			area = inline_update(t, sz.cols, sz.rows)
+		}
 		if area != t.buffers[0].area {
 			for &b in t.buffers {
 				if buffer.resize(&b, area) != nil {
@@ -288,7 +314,12 @@ end_frame :: proc(t: ^Terminal) -> Error {
 		// After a clear the screen is blank, which is exactly an empty
 		// buffer: diffing against one redraws everything that isn't blank.
 		backend.write(b, backend.RESET_SGR)
-		backend.write(b, backend.CLEAR_SCREEN)
+		if t.inline.height > 0 {
+			buffer.move_to(&b.out, 0, t.inline.top)
+			backend.write(b, backend.CLEAR_BELOW)
+		} else {
+			backend.write(b, backend.CLEAR_SCREEN)
+		}
 		buffer.reset(front)
 		t.needs_clear = false
 	}
@@ -308,6 +339,7 @@ end_frame :: proc(t: ^Terminal) -> Error {
 		backend.write(b, backend.HIDE_CURSOR)
 		t.cursor_shown = false
 	}
+	inline_park_cursor(t)
 	widgets.images_end_frame(&t.widget_memory.images, &b.out)
 	backend.write(b, buffer.END_SYNC)
 	t.last_bytes = len(b.out) - start
@@ -470,6 +502,7 @@ check_resumed :: proc(t: ^Terminal) -> bool {
 	widgets.images_forget(&t.widget_memory.images)
 	t.cursor_shape = {}
 	t.cursor_shown = false
+	t.inline.lost = true
 	if t.title_len > 0 {
 		write_title(t, string(t.title_buf[:t.title_len]))
 	}
@@ -507,6 +540,9 @@ poll_events :: proc(t: ^Terminal, timeout_ms: int, allocator := context.temp_all
 		}
 		resize(&t.early_events, 0)
 		timeout = 0 // they are waiting already
+	}
+	if len(t.inline.above) > 0 {
+		timeout = 0 // the next frame prints them, so don't hold it up
 	}
 	waited_for_esc := false
 	for {

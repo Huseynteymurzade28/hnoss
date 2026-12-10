@@ -1,5 +1,6 @@
 package backend
 
+import "base:intrinsics"
 import "base:runtime"
 
 Option :: enum u8 {
@@ -39,6 +40,13 @@ Option :: enum u8 {
 	// DECRQSS, DA1; see input.CAPS_QUERY) instead of only guessing from
 	// the environment. The answers land in Terminal.caps.
 	Query_Caps,
+	// Draw in a few lines below the shell prompt instead of on the whole
+	// screen. hnoss.init sets it (and drops Alt_Screen) when given an
+	// inline_height.
+	Inline,
+	// Inline mode: erase the area on exit instead of leaving the last
+	// frame on screen. Off by default.
+	Inline_Clear,
 }
 Options :: bit_set[Option; u16]
 
@@ -77,6 +85,7 @@ HIDE_CURSOR      :: "\x1b[?25l"
 SHOW_CURSOR      :: "\x1b[?25h"
 RESET_SGR        :: "\x1b[0m"
 CLEAR_SCREEN     :: "\x1b[2J"
+CLEAR_BELOW      :: "\x1b[J" // from the cursor to the end of the screen
 CURSOR_HOME      :: "\x1b[H"
 // CAN (0x18) aborts any escape sequence the terminal is in the middle of
 // parsing. The restore hook can fire while a frame is half written, so it
@@ -101,6 +110,38 @@ PUSH_TITLE :: "\x1b[22;0t"
 POP_TITLE  :: "\x1b[23;0t"
 ENABLE_MOUSE  :: "\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h"
 DISABLE_MOUSE :: "\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l"
+
+// Tells restore_terminal which screen rows (0-based) the inline area covers,
+// so that the cursor ends up after it, or at its start with Inline_Clear.
+set_inline_rows :: proc "contextless" (b: ^Backend, top, bottom: int) {
+	row := top if .Inline_Clear in b.opts else -bottom - 1
+	intrinsics.atomic_store(&g_state.inline_row, row)
+	intrinsics.atomic_store(&g_state.inline_set, true)
+}
+
+// What restore_terminal writes last in inline mode: leaves the cursor at
+// the start of a line where the shell can go on. `row` is the area's top if
+// it is to be erased, or -(bottom + 1) if it stays. Async-signal-safe.
+@(private)
+inline_exit :: proc "contextless" (buf: ^[32]u8, row: int) -> []u8 {
+	n := copy(buf[:], "\x1b[")
+	num := row + 1 if row >= 0 else -row // CUP is 1-based
+	digits: [20]u8
+	d := len(digits)
+	for {
+		d -= 1
+		digits[d] = u8('0' + num % 10)
+		num /= 10
+		if num == 0 { break }
+	}
+	n += copy(buf[n:], digits[d:])
+	n += copy(buf[n:], "H")
+	if row < 0 {
+		n += copy(buf[n:], "\r\n")
+	}
+	n += copy(buf[n:], CLEAR_BELOW)
+	return buf[:n]
+}
 
 // Install with `context.assertion_failure_proc = backend.assertion_failure_proc`.
 // It restores the terminal *before* the panic message is printed, so the

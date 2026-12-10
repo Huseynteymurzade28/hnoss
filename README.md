@@ -83,13 +83,14 @@ main :: proc() {
 - **Immediate mode.** Calling a widget draws it, handles its input and returns what happened.
 - **Fast.** Only changed cells are written; a full 200×60 truecolor frame diffs in ~2 ms.
 - **Correct text.** Unicode 16 widths and grapheme clusters: `世界`, `é`, `👩‍💻`, `🇦🇿`.
+- **Full screen or inline.** Take over the terminal, or draw a few lines below the prompt: `hnoss.init(inline_height = 4)`.
 - **Safe.** Raw mode, alt screen and cursor are restored on exit, panic and signals.
 
 ## Build
 
 ```sh
 ./build.sh                 # check + tests + all examples into bin/
-./build.sh run demo        # or: showcase, monitor, file_manager, plasma, text, layout, keymap, tween, event_inspector, w_<widget>
+./build.sh run demo        # or: showcase, monitor, file_manager, plasma, text, layout, keymap, tween, inline, event_inspector, w_<widget>
 ```
 
 Runs on Linux, macOS (Intel and Apple Silicon) and FreeBSD; CI builds and tests all three. Windows is [#5](https://github.com/Huseynteymurzade28/hnoss/issues/5). `examples/monitor` uses `/proc` on Linux and `sysctl`/`ps` on FreeBSD.
