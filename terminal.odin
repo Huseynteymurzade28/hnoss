@@ -224,6 +224,9 @@ sync_caps :: proc(t: ^Terminal) {
 		t.widget_memory.images.kitty = graphics.supports_placeholders(input.caps_version(&t.caps))
 		t.widget_memory.images.sixel = t.caps.sixel
 	}
+	if t.caps.grapheme_clustering == .Reset {
+		backend.enable_grapheme_clusters(&t.backend)
+	}
 	depth, features := upgrade_from_caps(&t.caps, t.color_depth, t.output_features)
 	if !t.depth_chosen && depth != t.color_depth {
 		t.color_depth = depth
@@ -245,6 +248,9 @@ upgrade_from_caps :: proc(caps: ^Caps, depth: Color_Depth, features: Output_Feat
 	}
 	if style.detect_styled_underlines({xtversion = input.caps_version(caps)}) {
 		f += {.Styled_Underlines}
+	}
+	if input.mode_supported(caps.grapheme_clustering) {
+		f += {.Grapheme_Clusters}
 	}
 	return d, f
 }

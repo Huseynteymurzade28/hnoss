@@ -25,10 +25,10 @@ rune_width :: proc "contextless" (r: rune) -> int {
 // one glyph. `rest` is the remainder. Covers what matters for display, a
 // practical subset of UAX #29 (https://unicode.org/reports/tr29/):
 //   - a base followed by combining marks / variation selectors / ZWJ,
-//   - ZWJ sequences (👩‍💻), emoji skin-tone modifiers (👍🏽),
+//   - ZWJ sequences of emoji (👩‍💻), emoji skin-tone modifiers (👍🏽),
 //   - regional-indicator pairs (flags, 🇦🇿), CR LF.
 // `width` is the cluster's display width. VS16 (U+FE0F, emoji
-// presentation) widens a narrow base such as ❤ to 2.
+// presentation) widens a narrow emoji such as ❤ to 2.
 next_grapheme :: proc "contextless" (s: string) -> (cluster: string, width: int, rest: string) {
 	if len(s) == 0 {
 		return "", 0, ""
@@ -52,11 +52,13 @@ next_grapheme :: proc "contextless" (s: string) -> (cluster: string, width: int,
 	prev := r0
 	for i < len(s) {
 		r, rn := utf8.decode_rune_in_string(s[i:])
-		joins := prev == ZWJ || is_emoji_modifier(r) || (r >= 0x20 && rune_width(r) == 0)
+		// Only emoji join after a ZWJ (GB11); in Persian, Hindi etc. it just
+		// shapes the letters around it.
+		joins := (prev == ZWJ && in_ranges(r, PICTOGRAPHIC[:]) && in_ranges(r0, PICTOGRAPHIC[:])) || is_emoji_modifier(r) || (r >= 0x20 && rune_width(r) == 0)
 		if !joins {
 			break
 		}
-		if r == VS16 && width == 1 {
+		if r == VS16 && prev == r0 && width == 1 && in_ranges(r0, EMOJI[:]) {
 			width = 2
 		}
 		i += rn
@@ -91,7 +93,41 @@ truncate :: proc "contextless" (s: string, max_width: int) -> (prefix: string, w
 	return s[:len(s) - len(rest)], w
 }
 
+// Whether terminals disagree on how many cells `cluster` (one grapheme)
+// takes: flags, ZWJ sequences, skin tones, variation selectors, Hangul jamo.
+// Those that don't know grapheme clusters add up the runes, giving
+// `rune_sum` cells.
+//
+// With `clustering` the terminal is known to measure whole clusters (DEC
+// mode 2027), which settles all but the text presentation VS15 and a lone
+// regional indicator.
+is_unsettled :: proc "contextless" (cluster: string, clustering := false) -> (rune_sum: int, unsettled: bool) {
+	if len(cluster) < 4 {
+		return 0, false // too short for any of them
+	}
+	count, regional := 0, 0
+	for rest := cluster; len(rest) > 0; {
+		r, n := utf8.decode_rune_in_string(rest)
+		rest = rest[n:]
+		count += 1
+		rune_sum += rune_width(r)
+		switch {
+		case r == VS15:
+			unsettled = true
+		case is_regional_indicator(r):
+			regional += 1
+		case r == ZWJ, r == VS16, is_emoji_modifier(r) && count > 1, r >= 0x1160 && r <= 0x11ff, r >= 0xd7b0 && r <= 0xd7fb:
+			unsettled ||= !clustering
+		}
+	}
+	if regional > 0 && (!clustering || regional == 1) {
+		unsettled = true
+	}
+	return
+}
+
 ZWJ  :: rune(0x200d) // zero width joiner
+VS15 :: rune(0xfe0e) // variation selector 15: text presentation
 VS16 :: rune(0xfe0f) // variation selector 16: emoji presentation
 
 @(private)

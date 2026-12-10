@@ -4,7 +4,9 @@ import "core:hash"
 import "core:slice"
 import "core:strconv"
 import "core:unicode/utf8"
+import "../layout"
 import "../style"
+import "../text"
 
 // Synchronized output (DEC private mode 2026): the terminal holds the frame
 // until the end marker, so it never displays a half-drawn frame. Terminals
@@ -20,10 +22,14 @@ Output_Feature :: enum u8 {
 	Styled_Underlines,
 	// OSC 8 hyperlinks. Without it links are plain text.
 	Hyperlinks,
+	// The terminal measures whole grapheme clusters (DEC mode 2027), so
+	// 👩‍💻 or 🇦🇿 take the cells hnoss thinks they do. Without it the cursor
+	// is put in place by hand after each of those.
+	Grapheme_Clusters,
 }
 Output_Features :: bit_set[Output_Feature; u8]
 
-ALL_OUTPUT_FEATURES :: Output_Features{.Styled_Underlines, .Hyperlinks}
+ALL_OUTPUT_FEATURES :: Output_Features{.Styled_Underlines, .Hyperlinks, .Grapheme_Clusters}
 
 // Appends to `out` the bytes that turn a screen showing `prev` into one
 // showing `next`. Both buffers must cover the same area.
@@ -55,6 +61,7 @@ diff :: proc(
 	link: u32 // the hyperlink currently open, an id in `next`
 	cur_x, cur_y := -1, -1
 	w := next.area.width
+	clustering := .Grapheme_Clusters in features
 
 	for row in 0 ..< next.area.height {
 		// Wide-character bookkeeping, per row:
@@ -71,6 +78,7 @@ diff :: proc(
 				if x != cur_x || y != cur_y {
 					move_to(out, x, y)
 				}
+				resync := false // the cursor may not be where it should
 				update_pen(out, &pen, n, depth, features)
 				if want := n.link if .Hyperlinks in features else 0; want != link {
 					set_link(out, link_url(next, want))
@@ -86,10 +94,16 @@ diff :: proc(
 					}
 				} else if n.image.id != 0 {
 					append_placeholder(out, n.image)
+				} else if sum, unsettled := text.is_unsettled(cell_symbol(n), clustering); unsettled {
+					append_unsettled(out, n, x, y, x + sum > layout.rect_right(next.area))
+					// Redraw the cells it may have spilled over.
+					invalidated = max(invalidated, sum)
+					resync = true
 				} else {
 					append(out, ..n.symbol[:n.len])
 				}
 				cur_x, cur_y = x + max(int(n.width), 1), y
+				if resync { cur_x = -1 }
 			}
 			to_skip = max(int(n.width) - 1, 0)
 			invalidated = max(max(int(n.width), int(p.width)), invalidated) - 1
@@ -102,6 +116,21 @@ diff :: proc(
 	if pen != {} {
 		append(out, "\x1b[0m")
 	}
+}
+
+// Draws a symbol that the terminal may take for wider or narrower than it
+// is (see text.is_unsettled); where the cursor ends up is anyone's guess.
+// `edge`: it may reach past the right edge, where it must not wrap.
+@(private)
+append_unsettled :: proc(out: ^[dynamic]u8, c: ^Cell, x, y: int, edge: bool) {
+	if c.width == 2 {
+		// If it turns out narrow, its second cell shows what was there.
+		append(out, "  ")
+		move_to(out, x, y)
+	}
+	if edge { append(out, "\x1b[?7l") } // DECAWM off
+	append(out, ..c.symbol[:c.len])
+	if edge { append(out, "\x1b[?7h") }
 }
 
 // Link ids are per buffer, so linked cells compare by URL.

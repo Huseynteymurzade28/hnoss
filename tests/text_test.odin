@@ -38,6 +38,37 @@ text_graphemes :: proc(t: ^testing.T) {
 	expect_cluster(t, "🇹🇷🇦🇿", "🇹🇷", 2)
 	expect_cluster(t, "❤️", "❤️", 2)                    // VS16 widens
 	expect_cluster(t, "각x", "각", 2) // Hangul jamo L V T
+	expect_cluster(t, "\u1112\u1161\u11abx", "\u1112\u1161\u11ab", 2)
+	expect_cluster(t, "\u1112\ud7b0x", "\u1112\ud7b0", 2)  // extended medial
+	expect_cluster(t, "1\ufe0f\u20e3x", "1\ufe0f\u20e3", 2) // keycap
+	expect_cluster(t, "⌚\ufe0ex", "⌚\ufe0e", 2)            // VS15 doesn't narrow
+	expect_cluster(t, "a\ufe0fx", "a\ufe0f", 1)             // VS16 only widens emoji
+	expect_cluster(t, "a\u0301\ufe0fx", "a\u0301\ufe0f", 1)
+	expect_cluster(t, "👩\u200dx", "👩\u200d", 2)           // ZWJ only joins emoji
+	expect_cluster(t, "ه\u200dم", "ه\u200d", 1)
+	expect_cluster(t, "❤\ufe0f\u200d🔥x", "❤\ufe0f\u200d🔥", 2)
+}
+
+@(test)
+text_unsettled_widths :: proc(t: ^testing.T) {
+	check :: proc(t: ^testing.T, s: string, sum: int, legacy, clustering: bool, loc := #caller_location) {
+		n, u := text.is_unsettled(s)
+		testing.expectf(t, u == legacy && (!u || n == sum), "%q: %v %d", s, u, n, loc = loc)
+		_, u = text.is_unsettled(s, true)
+		testing.expectf(t, u == clustering, "%q clustering: %v", s, u, loc = loc)
+	}
+	check(t, "a", 1, false, false)
+	check(t, "世", 2, false, false)
+	check(t, "🎉", 2, false, false)
+	check(t, "🏽", 2, false, false)
+	check(t, "e\u0301\u0302", 1, false, false)
+	check(t, "👍🏽", 4, true, false)
+	check(t, "👩\u200d💻", 4, true, false)
+	check(t, "🇦🇿", 2, true, false)
+	check(t, "🇦", 1, true, true)
+	check(t, "❤\ufe0f", 1, true, false)
+	check(t, "⌚\ufe0e", 2, true, true)
+	check(t, "\u1112\u1161\u11ab", 2, true, false)
 }
 
 @(test)

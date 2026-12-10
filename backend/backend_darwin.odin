@@ -51,6 +51,7 @@ g_state: struct {
 	// Inline mode (see set_inline_rows): where the cursor goes on restore.
 	inline_set: bool, // atomic
 	inline_row: int,  // atomic
+	clusters:   bool, // atomic; see enable_grapheme_clusters
 }
 
 init :: proc(b: ^Backend, opts := DEFAULT_OPTIONS, allocator := context.allocator) -> (err: Error) {
@@ -91,6 +92,7 @@ init :: proc(b: ^Backend, opts := DEFAULT_OPTIONS, allocator := context.allocato
 	g_state.raw = make_raw(original)
 	build_sequences(opts)
 	intrinsics.atomic_store(&g_state.inline_set, false)
+	intrinsics.atomic_store(&g_state.clusters, false)
 	intrinsics.atomic_store(&g_state.resized, false)
 	intrinsics.atomic_store(&g_state.suspended, false)
 	intrinsics.atomic_store(&g_state.resumed, false)
@@ -137,6 +139,9 @@ restore_terminal :: proc "contextless" () {
 		return
 	}
 	write_all(g_state.fd, g_state.seq[:g_state.seq_len])
+	if intrinsics.atomic_load(&g_state.clusters) {
+		write_all(g_state.fd, transmute([]u8)string(DISABLE_GRAPHEME_CLUSTERS))
+	}
 	if intrinsics.atomic_load(&g_state.inline_set) {
 		buf: [32]u8
 		write_all(g_state.fd, inline_exit(&buf, intrinsics.atomic_load(&g_state.inline_row)))
@@ -157,6 +162,9 @@ resume_terminal :: proc "contextless" () {
 	// `fg`, which is what should happen.
 	posix.tcsetattr(g_state.fd, .TCSANOW, &g_state.raw)
 	write_all(g_state.fd, g_state.enter[:g_state.enter_len])
+	if intrinsics.atomic_load(&g_state.clusters) {
+		write_all(g_state.fd, transmute([]u8)string(ENABLE_GRAPHEME_CLUSTERS))
+	}
 	mark_resumed()
 }
 
