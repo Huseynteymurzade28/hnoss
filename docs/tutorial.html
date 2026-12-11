@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutorial · hnoss</title>
+<link rel="icon" href="assets/favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+	<a class="brand" href="./"><img src="assets/logo.svg" alt="">hnoss</a>
+	<nav>
+		<a href="./">Home</a>
+		<a class="on" href="tutorial.html">Tutorial</a>
+		<a href="guide.html">Guide</a>
+		<a href="widgets.html">Widgets</a>
+		<a href="api.html">API</a>
+		<a href="./#gallery">Gallery</a>
+	</nav>
+	<nav class="gh"><a href="https://github.com/Huseynteymurzade28/hnoss">GitHub ↗</a></nav>
+</header>
+
+<div class="layout">
+<aside class="side">
+	<h4>Todo app</h4>
+	<a href="#start">Before you start</a>
+	<a href="#step1">1. An empty loop</a>
+	<a href="#step2">2. A list</a>
+	<a href="#step3">3. A text field</a>
+	<a href="#step4">4. A dialog</a>
+	<a href="#step5">5. Themes &amp; polish</a>
+	<a href="#next">Where to go next</a>
+</aside>
+
+<main class="doc">
+<h1>Tutorial: a todo app</h1>
+<p class="lead">From an empty loop to an app with a list, text input, a dialog and themes, in five steps. Each step is a program you can run.</p>
+<div class="widget"><img src="tutorial/step5.svg" alt="The finished todo app: a progress bar, three todos and a field for new ones"></div>
+
+<h2 id="start">Before you start</h2>
+<p>You need <a href="https://odin-lang.org/docs/install/">Odin</a> and a little familiarity with it. Make a project and put hnoss in it:</p>
+<pre><code>mkdir todo &amp;&amp; cd todo
+git init
+git submodule add https://github.com/Huseynteymurzade28/hnoss libs/hnoss</code></pre>
+<p>Everything goes into one file, <code>main.odin</code>. Run it with <code>odin run .</code> after each step. You can also run the steps from a checkout of hnoss, with <code>./build.sh run todo/step1</code> to <code>step4</code> and <code>./build.sh run todo</code> for the last.</p>
+
+<h2 id="step1">1. An empty loop</h2>
+<p>This is the whole program:</p>
+<pre data-step="1"><code><span class="k">package</span> main
+
+<span class="k">import</span> <span class="s">"core:fmt"</span>
+<span class="k">import</span> <span class="s">"core:os"</span>
+<span class="k">import</span> hnoss <span class="s">"libs/hnoss"</span>
+
+main :: <span class="k">proc</span>() {
+    context.assertion_failure_proc = hnoss.assertion_failure_proc
+
+    term, err := hnoss.init(hnoss.DEFAULT_OPTIONS + {.Mouse_Capture})
+    <span class="k">if</span> err != .None {
+        fmt.eprintfln(<span class="s">"todo: %v"</span>, err)
+        os.exit(1)
+    }
+    <span class="k">defer</span> hnoss.deinit(&amp;term)
+
+    events: []hnoss.Event
+    loop: <span class="k">for</span> {
+        f := hnoss.begin_frame(&amp;term)
+        ui := hnoss.ui(f, events)
+
+        hnoss.box(ui, f.area, <span class="s">"[b]Todo[/]"</span>)
+
+        <span class="k">for</span> ev <span class="k">in</span> hnoss.unhandled(ui) {
+            <span class="k">switch</span> {
+            <span class="k">case</span> hnoss.is_char(ev, <span class="s">'q'</span>), hnoss.is_char(ev, <span class="s">'c'</span>, {.Ctrl}):
+                <span class="k">break</span> loop
+            }
+        }
+
+        hnoss.end_frame(&amp;term)
+        free_all(context.temp_allocator)
+        events = hnoss.poll_events(&amp;term, -1)
+        <span class="k">if</span> term.error != .None {
+            <span class="k">break</span>
+        }
+    }
+}</code></pre>
+<div class="widget"><img src="tutorial/step1.svg" alt="An empty box titled Todo"></div>
+<p>Press <kbd>q</kbd> to quit. Going through it from the top:</p>
+<ul>
+<li><code>init</code> takes over the terminal, and <code>deinit</code> gives it back. The assertion handler restores it before a panic is printed, so you can read the message.</li>
+<li>Each turn of the loop draws one <strong>frame</strong>. You always draw everything; <code>end_frame</code> compares it with the last frame and sends only what changed.</li>
+<li><code>hnoss.ui</code> gets the events of the last poll, and the widgets drawn with <code>ui</code> take the ones meant for them. <code>unhandled</code> returns the rest, for your own shortcuts.</li>
+<li>The terminal sends <kbd>Ctrl</kbd>+<kbd>C</kbd> as an ordinary key while hnoss runs, so quitting on it is up to you.</li>
+<li><code>poll_events</code> with <code>-1</code> sleeps until something happens. An idle app uses no CPU.</li>
+<li>What a frame allocates goes into <code>context.temp_allocator</code>, which is emptied once per frame.</li>
+</ul>
+
+<h2 id="step2">2. A list</h2>
+<p>A todo is a text and whether it is done:</p>
+<pre data-step="2"><code>Todo :: <span class="k">struct</span> {
+    text: string,
+    done: bool,
+}</code></pre>
+<p>Before the loop, make a few todos and the state of the list:</p>
+<pre data-step="2"><code>todos: [dynamic]Todo
+<span class="k">defer</span> delete(todos)
+append(&amp;todos, Todo{<span class="s">"Read the hnoss guide"</span>, <span class="k">true</span>})
+append(&amp;todos, Todo{<span class="s">"Write a todo app"</span>, <span class="k">false</span>})
+append(&amp;todos, Todo{<span class="s">"Water the plants"</span>, <span class="k">false</span>})
+
+list: hnoss.List_State</code></pre>
+<p><code>List_State</code> holds which row is selected and how far the list is scrolled. hnoss keeps no copy of it: widgets are procedures, and their state is yours.</p>
+<p>The list draws strings, so each todo has to become one. This goes at the end of the file:</p>
+<pre data-step="2"><code><span class="c">// A todo as markup for the list.</span>
+row :: <span class="k">proc</span>(todo: Todo) -&gt; string {
+    <span class="k">if</span> todo.done {
+        <span class="k">return</span> fmt.tprintf(<span class="s">"[green]✓[/] [dim s]%s[/]"</span>, todo.text)
+    }
+    <span class="k">return</span> fmt.tprintf(<span class="s">"○ %s"</span>, todo.text)
+}</code></pre>
+<p>The tags in brackets are <a href="guide.html#markup">markup</a>: a green check mark, and dimmed text struck through. <code>tprintf</code> allocates from the temp allocator, so there is nothing to free. Now replace the call to <code>box</code> with this:</p>
+<pre data-step="2"><code>inner := hnoss.box(ui, f.area, <span class="s">"[b]Todo[/]"</span>, {focused = <span class="k">true</span>})
+rows := make([]string, len(todos), context.temp_allocator)
+<span class="k">for</span> todo, i <span class="k">in</span> todos {
+    rows[i] = row(todo)
+}
+hnoss.focus(ui, &amp;list)
+hnoss.list(ui, inner, rows, &amp;list, {markup = <span class="k">true</span>, scrollbar = <span class="k">true</span>})
+<span class="k">if</span> list.activated {
+    toggle(todos[:], list.selected)
+}</code></pre>
+<p><code>box</code> returns the area inside its border, and the list goes there. Only the widget with <strong>focus</strong> gets keys, so <code>focus</code> gives it to the list, which is known by the address of its state. The list now handles the arrows, the mouse and the wheel by itself. <code>list.activated</code> is true in the frame where <kbd>Enter</kbd> or a double click picks a row.</p>
+<p>Switching a todo on and off is worth a procedure of its own. It checks the index because the list may be empty:</p>
+<pre data-step="2"><code>toggle :: <span class="k">proc</span>(todos: []Todo, i: int) {
+    <span class="k">if</span> i &lt; len(todos) {
+        todos[i].done = !todos[i].done
+    }
+}</code></pre>
+<p>The list has no use for <kbd>Space</kbd> and <kbd>d</kbd>, so they reach the loop over <code>unhandled</code>. Add two cases:</p>
+<pre data-step="2"><code><span class="k">case</span> hnoss.is_char(ev, <span class="s">' '</span>):
+    toggle(todos[:], list.selected)
+<span class="k">case</span> hnoss.is_char(ev, <span class="s">'d'</span>):
+    <span class="k">if</span> list.selected &lt; len(todos) {
+        ordered_remove(&amp;todos, list.selected)
+    }</code></pre>
+<p>One thing is missing. These keys are handled after the list was drawn, so the change would show only at the next key press. Change the poll to draw another frame right after any input:</p>
+<pre data-step="2"><code><span class="c">// After input, draw once more to show what it changed, then sleep.</span>
+events = hnoss.poll_events(&amp;term, 0 <span class="k">if</span> len(events) &gt; 0 <span class="k">else</span> -1)</code></pre>
+<p>With a timeout of 0, <code>poll_events</code> returns at once. The extra frame costs next to nothing: what didn't change isn't sent.</p>
+<div class="widget"><img src="tutorial/step2.svg" alt="The list of todos, the first one checked"></div>
+<p>The whole program so far: <a href="https://github.com/Huseynteymurzade28/hnoss/blob/main/examples/todo/step2/main.odin"><code>examples/todo/step2/main.odin</code></a>.</p>
+
+<h2 id="step3">3. A text field</h2>
+<p>New todos are typed into a field. Its state goes next to the list's, with a <code>defer</code> because it owns the text:</p>
+<pre data-step="3"><code>entry: hnoss.Input_State
+<span class="k">defer</span> hnoss.input_destroy(&amp;entry)</code></pre>
+<p><code>input_text</code> returns a view into the field, which changes with the next key. A todo has to keep its own copy, and free it when it is removed. Import <code>core:strings</code> and add two procedures:</p>
+<pre data-step="3"><code><span class="c">// Adds a todo with its own copy of `text`, unless that is blank.</span>
+add :: <span class="k">proc</span>(todos: ^[dynamic]Todo, text: string) -&gt; bool {
+    trimmed := strings.trim_space(text)
+    <span class="k">if</span> trimmed == <span class="s">""</span> {
+        <span class="k">return</span> <span class="k">false</span>
+    }
+    append(todos, Todo{text = strings.clone(trimmed)})
+    <span class="k">return</span> <span class="k">true</span>
+}
+
+remove :: <span class="k">proc</span>(todos: ^[dynamic]Todo, i: int) {
+    delete(todos[i].text)
+    ordered_remove(todos, i)
+}</code></pre>
+<p>The first todos are made the same way, and everything is freed at the end:</p>
+<pre data-step="3"><code>todos: [dynamic]Todo
+<span class="k">defer</span> {
+    <span class="k">for</span> todo <span class="k">in</span> todos { delete(todo.text) }
+    delete(todos)
+}
+add(&amp;todos, <span class="s">"Read the hnoss guide"</span>)
+add(&amp;todos, <span class="s">"Write a todo app"</span>)
+add(&amp;todos, <span class="s">"Water the plants"</span>)</code></pre>
+<p>Use <code>remove(&amp;todos, list.selected)</code> for the <kbd>d</kbd> key too. Then cut three rows off the bottom of the screen for the field, and give the list the rest:</p>
+<pre data-step="3"><code>hnoss.focus_order(ui, {&amp;list, &amp;entry})
+
+area := f.area
+field := hnoss.box(ui, hnoss.cut_bottom(&amp;area, 3), <span class="s">"New"</span>, {focused = hnoss.focused(ui, &amp;entry)})
+hnoss.input(ui, field, &amp;entry, {placeholder = <span class="s">"What needs doing?"</span>})
+<span class="k">if</span> entry.submitted &amp;&amp; add(&amp;todos, hnoss.input_text(&amp;entry)) {
+    hnoss.input_set(&amp;entry, <span class="s">""</span>)
+    list.selected = len(todos) - 1
+    list.offset = len(todos) <span class="c">// scroll to the end; list keeps it in range</span>
+}
+
+inner := hnoss.box(ui, area, <span class="s">"[b]Todo[/]"</span>, {focused = hnoss.focused(ui, &amp;list)})</code></pre>
+<p><code>focus_order</code> replaces the call to <code>focus</code> from the last step: <kbd>Tab</kbd> now moves between the list and the field, and the box with focus is drawn brighter. While the field has focus it takes every letter, so typing a <code>q</code> doesn't quit. That is what <code>unhandled</code> is for.</p>
+<p>Shortcuts to get to the field and back make it quicker:</p>
+<pre data-step="3"><code><span class="k">case</span> hnoss.is_char(ev, <span class="s">'a'</span>):
+    hnoss.focus(ui, &amp;entry)
+<span class="k">case</span> hnoss.is_key(ev, .Esc):
+    hnoss.focus(ui, &amp;list)</code></pre>
+<div class="note">Text that comes from the user can look like markup: a todo called <code>[red]</code> would show up empty. Markup writes a literal <code>[</code> as <code>[[</code>, so use <code>escape(todo.text)</code> in both lines of <code>row</code>:</div>
+<pre data-step="3"><code><span class="c">// Text that shows as it is in markup: "[[" is a literal "[".</span>
+escape :: <span class="k">proc</span>(text: string) -&gt; string {
+    escaped, _ := strings.replace_all(text, <span class="s">"["</span>, <span class="s">"[["</span>, context.temp_allocator)
+    <span class="k">return</span> escaped
+}</code></pre>
+<div class="widget"><img src="tutorial/step3.svg" alt="The todo app with a field below the list, Buy milk typed into it"></div>
+<p>The whole program so far: <a href="https://github.com/Huseynteymurzade28/hnoss/blob/main/examples/todo/step3/main.odin"><code>examples/todo/step3/main.odin</code></a>.</p>
+
+<h2 id="step4">4. A dialog</h2>
+<p><kbd>d</kbd> is easily hit by accident, so ask first. A dialog needs a flag for whether it is open, and its buttons need state:</p>
+<pre data-step="4"><code>confirm := <span class="k">false</span>
+cancel, ok: hnoss.Button_State</code></pre>
+<p>Draw it last, so it is on top. This goes after the list:</p>
+<pre data-step="4"><code><span class="k">if</span> confirm {
+    dialog := hnoss.modal(ui, hnoss.center(f.area, 40, 5), &amp;confirm, <span class="s">"[b]Delete?[/]"</span>)
+    hnoss.focus_order(ui, {&amp;cancel, &amp;ok})
+    text := escape(todos[list.selected].text)
+    hnoss.label(ui, hnoss.cut_top(&amp;dialog, 2), text, align = .Center, wrap = .Ellipsis)
+    cols := hnoss.split(dialog, .Horizontal, [?]hnoss.Size{hnoss.fill(), hnoss.fill()}, gap = 2)
+    <span class="k">if</span> hnoss.button(ui, cols[0], <span class="s">"Cancel"</span>, &amp;cancel) {
+        confirm = <span class="k">false</span>
+    }
+    <span class="k">if</span> hnoss.button(ui, cols[1], <span class="s">"[red]Delete[/]"</span>, &amp;ok) {
+        remove(&amp;todos, list.selected)
+        confirm = <span class="k">false</span>
+    }
+}</code></pre>
+<p><code>modal</code> darkens what is behind it and takes all input, so the list and the field need no changes. It also closes on <kbd>Esc</kbd> or a click outside, by setting your flag to false. <strong>Cancel</strong> comes first in the focus order, so a stray <kbd>Enter</kbd> deletes nothing.</p>
+<p>The dialog has its own focus order, so the other one has to stand back while it is open:</p>
+<pre data-step="4"><code><span class="k">if</span> !confirm {
+    hnoss.focus_order(ui, {&amp;list, &amp;entry})
+}</code></pre>
+<p>Your own shortcuts have to stand back as well. In Odin the first case that is true wins, so one case in the middle holds off all those below it:</p>
+<pre data-step="4"><code><span class="k">switch</span> {
+<span class="k">case</span> hnoss.is_char(ev, <span class="s">'c'</span>, {.Ctrl}):
+    <span class="k">break</span> loop
+<span class="k">case</span> confirm:
+    <span class="c">// the dialog is open: no other shortcuts</span>
+<span class="k">case</span> hnoss.is_char(ev, <span class="s">'q'</span>):
+    <span class="k">break</span> loop
+<span class="k">case</span> hnoss.is_char(ev, <span class="s">' '</span>):
+    toggle(todos[:], list.selected)
+<span class="k">case</span> hnoss.is_char(ev, <span class="s">'d'</span>):
+    confirm = list.selected &lt; len(todos)</code></pre>
+<div class="widget"><img src="tutorial/step4.svg" alt="A dialog asking whether to delete a todo, over the dimmed list"></div>
+<p>The whole program so far: <a href="https://github.com/Huseynteymurzade28/hnoss/blob/main/examples/todo/step4/main.odin"><code>examples/todo/step4/main.odin</code></a>.</p>
+
+<h2 id="step5">5. Themes &amp; polish</h2>
+<p>Widgets get their colors from a theme. hnoss brings <a href="guide.html#presets">a few</a>:</p>
+<pre data-step="5"><code>THEMES := [?]hnoss.Theme {
+    hnoss.DEFAULT_THEME,
+    hnoss.ODLAR_YURDU_THEME,
+    hnoss.XEZER_THEME,
+    hnoss.LIGHT_THEME,
+}</code></pre>
+<p>Keep the index of the current one in <code>theme := 0</code> before the loop, and pass it to <code>ui</code>:</p>
+<pre data-step="5"><code>ui := hnoss.ui(f, events, THEMES[theme])</code></pre>
+<p>One more shortcut switches to the next:</p>
+<pre data-step="5"><code><span class="k">case</span> hnoss.is_char(ev, <span class="s">'t'</span>):
+    theme = (theme + 1) % len(THEMES)</code></pre>
+<p>That is all: the widgets take every color they use from the theme. Next, show the shortcuts on the bottom row. Put this before the field, so it gets the last line of the area:</p>
+<pre data-step="5"><code>area := f.area
+hnoss.key_hints(ui, hnoss.cut_bottom(&amp;area, 1), {
+    {<span class="s">"Space"</span>, <span class="s">"done"</span>}, {<span class="s">"a"</span>, <span class="s">"add"</span>}, {<span class="s">"d"</span>, <span class="s">"delete"</span>},
+    {<span class="s">"t"</span>, <span class="s">"theme"</span>}, {<span class="s">"Tab"</span>, <span class="s">"focus"</span>}, {<span class="s">"q"</span>, <span class="s">"quit"</span>},
+})</code></pre>
+<p>If the terminal is too narrow for all of them, the last ones are left out. Finally, a progress bar, on a row cut off the top of the list's box:</p>
+<pre data-step="5"><code>inner := hnoss.box(ui, area, <span class="s">"[b]Todo[/]"</span>, {focused = hnoss.focused(ui, &amp;list)})
+done := 0
+<span class="k">for</span> todo <span class="k">in</span> todos {
+    <span class="k">if</span> todo.done { done += 1 }
+}
+ratio := f64(done) / f64(max(len(todos), 1))
+hnoss.gauge(ui, hnoss.cut_top(&amp;inner, 1), ratio, fmt.tprintf(<span class="s">"%d of %d done"</span>, done, len(todos)))</code></pre>
+<p>That is the finished program: <a href="https://github.com/Huseynteymurzade28/hnoss/blob/main/examples/todo/main.odin"><code>examples/todo/main.odin</code></a>.</p>
+
+<h2 id="next">Where to go next</h2>
+<p>Some ideas for making it yours:</p>
+<ul>
+<li>Save the todos to a file, and load them at the start.</li>
+<li>Say <code>filter = true</code> in the list's options to search by typing. Letters then go to the list, so the shortcuts need other keys.</li>
+<li>Show a <a href="widgets.html#toast">toast</a> when the last todo is done.</li>
+<li>Put the shortcuts into a <a href="guide.html#keymap">keymap</a>, so they can be changed.</li>
+</ul>
+<p>The <a href="guide.html">guide</a> explains everything used here in more depth, the <a href="widgets.html">widget gallery</a> shows what else there is, and the <a href="api.html">API reference</a> has the details.</p>
+</main>
+</div>
+
+<footer>hnoss · MIT licensed · <a href="https://github.com/Huseynteymurzade28/hnoss">GitHub</a></footer>
+</body>
+</html>
