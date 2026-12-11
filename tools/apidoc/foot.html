@@ -1,0 +1,35 @@
+<footer>hnoss · MIT licensed · <a href="https://github.com/Huseynteymurzade28/hnoss">GitHub</a></footer>
+<script>
+const filter = document.getElementById("filter");
+const syms = [...document.querySelectorAll(".sym")];
+const sections = [...document.querySelectorAll("section.file, section.pkg")];
+function apply() {
+	const q = filter.value.trim().toLowerCase();
+	document.body.classList.toggle("filtering", q !== "");
+	let any = false;
+	for (const s of syms) {
+		s.hidden = !s.id.toLowerCase().includes(q);
+		any ||= !s.hidden;
+	}
+	for (const s of sections) s.hidden = !s.querySelector(".sym:not([hidden])");
+	document.getElementById("none").hidden = any;
+}
+filter.addEventListener("input", apply);
+// A link to something the filter hides shows everything again.
+addEventListener("hashchange", () => {
+	const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+	if (target?.closest("[hidden]")) {
+		filter.value = "";
+		apply();
+		target.scrollIntoView();
+	}
+});
+addEventListener("keydown", (e) => {
+	if (e.key === "/" && e.target !== filter) {
+		e.preventDefault();
+		filter.focus();
+	}
+});
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: ./build.sh [check|test|examples|run <example>|bench|all]   (default: all)
+# Usage: ./build.sh [check|test|examples|run <example>|bench|docs|all]   (default: all)
 # Examples build with -debug -o:speed: debug info and bounds checks, release speed.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -13,6 +13,8 @@ check() {
 		echo "check $p"
 		"$ODIN" check "$p" -no-entry-point "${FLAGS[@]}"
 	done
+	echo "check tools/apidoc"
+	"$ODIN" check tools/apidoc "${FLAGS[@]}"
 }
 
 test_() {
@@ -36,6 +38,7 @@ case "${1:-all}" in
 	examples) examples ;;
 	run)      "$ODIN" run "examples/${2:?example name}" "${FLAGS[@]}" -debug -o:speed -out:"bin/$2" ;;
 	bench)    "$ODIN" run bench/render "${FLAGS[@]}" -o:speed -out:bin/bench_render ;;
+	docs)     "$ODIN" run tools/apidoc "${FLAGS[@]}" -out:bin/apidoc ;;
 	all)      check; test_; examples ;;
 	*)        echo "unknown command: $1" >&2; exit 1 ;;
 esac
