@@ -7,6 +7,7 @@
 <p align="center">
   An immediate-mode TUI library for <a href="https://odin-lang.org">Odin</a>. Pure Odin, no C, batteries included.<br>
   <a href="https://huseynteymurzade28.github.io/hnoss/"><b>Documentation</b></a> ·
+  <a href="https://huseynteymurzade28.github.io/hnoss/tutorial.html">Tutorial</a> ·
   <a href="https://huseynteymurzade28.github.io/hnoss/guide.html">Guide</a> ·
   <a href="https://huseynteymurzade28.github.io/hnoss/widgets.html">Widgets</a> ·
   <a href="https://huseynteymurzade28.github.io/hnoss/api.html">API</a> ·
@@ -91,7 +92,7 @@ main :: proc() {
 
 ```sh
 ./build.sh                 # check + tests + all examples into bin/
-./build.sh run demo        # or: showcase, monitor, file_manager, plasma, text, layout, keymap, tween, inline, event_inspector, w_<widget>
+./build.sh run demo        # or: showcase, monitor, file_manager, todo, plasma, text, layout, keymap, tween, inline, event_inspector, w_<widget>
 ./build.sh docs            # regenerate docs/api.html from the doc comments
 ```
 

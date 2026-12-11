@@ -24,8 +24,10 @@ test_() {
 
 examples() {
 	mkdir -p bin
-	for d in examples/*/; do
-		name=$(basename "$d")
+	for d in examples/*/ examples/todo/step*/; do
+		name=${d#examples/}
+		name=${name%/}
+		name=${name//\//_} # todo/step1 -> todo_step1
 		echo "build $name"
 		"$ODIN" build "$d" "${FLAGS[@]}" -debug -o:speed -out:"bin/$name"
 	done
@@ -36,7 +38,7 @@ case "${1:-all}" in
 	check)    check ;;
 	test)     test_ ;;
 	examples) examples ;;
-	run)      "$ODIN" run "examples/${2:?example name}" "${FLAGS[@]}" -debug -o:speed -out:"bin/$2" ;;
+	run)      "$ODIN" run "examples/${2:?example name}" "${FLAGS[@]}" -debug -o:speed -out:"bin/${2//\//_}" ;;
 	bench)    "$ODIN" run bench/render "${FLAGS[@]}" -o:speed -out:bin/bench_render ;;
 	docs)     "$ODIN" run tools/apidoc "${FLAGS[@]}" -out:bin/apidoc ;;
 	all)      check; test_; examples ;;

@@ -147,7 +147,7 @@ footer { border-top: 1px solid var(--line); color: var(--dim); text-align: cente
 	main.doc { padding: 28px 20px 70px; }
 	.hero h1 { font-size: 42px; }
 	.top { gap: 16px; padding: 10px 16px; }
-	.top nav { gap: 14px; }
+	.top nav { gap: 2px 14px; flex-wrap: wrap; }
 }
 
 /* ---------- API reference ---------- */
