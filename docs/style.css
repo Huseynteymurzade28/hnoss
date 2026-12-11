@@ -142,9 +142,34 @@ table.ref td:first-child { white-space: nowrap; }
 footer { border-top: 1px solid var(--line); color: var(--dim); text-align: center; padding: 28px; font-size: 14px; margin-top: 60px; }
 
 @media (max-width: 860px) {
-	.layout { grid-template-columns: 1fr; }
+	.layout { grid-template-columns: minmax(0, 1fr); }
 	.side { display: none; }
 	main.doc { padding: 28px 20px 70px; }
 	.hero h1 { font-size: 42px; }
 	.top { gap: 16px; padding: 10px 16px; }
+	.top nav { gap: 14px; }
+}
+
+/* ---------- API reference ---------- */
+.api h2, .api h3, .sym { scroll-margin-top: 70px; }
+.side h4 a { font-size: inherit; color: inherit; }
+main.doc.api h3 { font-size: 21px; margin: 40px 0 8px; }
+main.doc.api h3 .src { float: right; font: 400 13px/2 var(--mono); color: var(--dim); }
+.sym { margin: 0 0 30px; }
+.sym[hidden] { display: none; }
+.sym h4 { margin: 0 0 8px; font: 600 15.5px/1.5 var(--mono); overflow-wrap: anywhere; }
+.sym h4 a { color: var(--text); }
+.sym h4 span { margin-left: 10px; font: 400 12.5px var(--sans); color: var(--dim); }
+.api p, .api li { overflow-wrap: anywhere; }
+.api pre { tab-size: 4; }
+.sym pre { margin: 8px 0; font-size: 13px; }
+.sym p, .sym ul, .sym ol { margin: 8px 0; }
+.sym h4 + pre { white-space: pre-wrap; }
+.sym pre a { color: #7fd3d8; }
+.sym a code { color: var(--teal-l); }
+.sym:target h4 a { color: var(--red-l); }
+.filtering .pkg > p, .filtering .pkg > ul, .filtering .pkg > pre { display: none; }
+.filter {
+	width: 100%; margin: 10px 0; padding: 10px 14px; border-radius: 8px;
+	font: 15px var(--mono); color: var(--text); background: var(--panel); border: 1px solid var(--line);
 }

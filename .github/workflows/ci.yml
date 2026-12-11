@@ -23,6 +23,14 @@ jobs:
           release: ${{ env.ODIN_RELEASE }}
       - run: odin version
       - run: ./build.sh # check + tests + all examples
+      - name: docs/api.html is up to date
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          ./build.sh docs
+          git diff --exit-code --stat docs/api.html || {
+            echo "::error::docs/api.html is out of date: run ./build.sh docs and commit it"
+            exit 1
+          }
 
   freebsd:
     name: FreeBSD

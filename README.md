@@ -9,6 +9,7 @@
   <a href="https://huseynteymurzade28.github.io/hnoss/"><b>Documentation</b></a> ·
   <a href="https://huseynteymurzade28.github.io/hnoss/guide.html">Guide</a> ·
   <a href="https://huseynteymurzade28.github.io/hnoss/widgets.html">Widgets</a> ·
+  <a href="https://huseynteymurzade28.github.io/hnoss/api.html">API</a> ·
   <a href="examples/">Examples</a><br><br>
   <a href="https://github.com/Huseynteymurzade28/hnoss/actions/workflows/ci.yml"><img src="https://github.com/Huseynteymurzade28/hnoss/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
@@ -91,6 +92,7 @@ main :: proc() {
 ```sh
 ./build.sh                 # check + tests + all examples into bin/
 ./build.sh run demo        # or: showcase, monitor, file_manager, plasma, text, layout, keymap, tween, inline, event_inspector, w_<widget>
+./build.sh docs            # regenerate docs/api.html from the doc comments
 ```
 
 Runs on Linux, macOS (Intel and Apple Silicon) and FreeBSD; CI builds and tests all three. Windows is [#5](https://github.com/Huseynteymurzade28/hnoss/issues/5). `examples/monitor` uses `/proc` on Linux and `sysctl`/`ps` on FreeBSD.
