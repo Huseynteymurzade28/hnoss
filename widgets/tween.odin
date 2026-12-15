@@ -10,9 +10,9 @@ import "../anim"
 //	hnoss.gauge(ui, area, hnoss.tween(ui, &shown, progress))
 //
 // For something that should move from the start, begin with
-// `hnoss.tween_set(&shown, 0)`.
+// `hnoss.tween_set(&shown, 0)`. With reduced motion it is always at `target`.
 tween :: proc(ui: ^Ui, state: ^anim.Tween, target: f64, duration := anim.DEFAULT_DURATION, ease := anim.Ease.Out_Cubic) -> f64 {
-	anim.tween_to(state, target, ui.now, duration, ease)
+	anim.tween_to(state, target, ui.now, 0 if ui.mem.reduce_motion else duration, ease)
 	if anim.tween_running(state, ui.now) { ui.mem.animating = true }
 	return anim.tween_value(state, ui.now)
 }

@@ -2866,6 +2866,37 @@ widget_tween_asks_for_frames_while_it_moves :: proc(t: ^testing.T) {
 	testing.expect_value(t, widgets.timeout(&hs.mem, ui.now, -1), -1)
 }
 
+// Reduced motion: a tween is where it is heading at once and asks for no
+// frames, a spinner stays on its first frame and a toast doesn't slide.
+@(test)
+widget_reduce_motion_keeps_still :: proc(t: ^testing.T) {
+	tw: anim.Tween
+	hs := harness(30, 6)
+	hs.mem.reduce_motion = true
+
+	ui := frame(hs)
+	testing.expect(t, widgets.reduce_motion(ui))
+	widgets.tween(ui, &tw, 0)
+	ui = frame(hs)
+	testing.expect_value(t, widgets.tween(ui, &tw, 1), 1)
+	testing.expect_value(t, widgets.timeout(&hs.mem, ui.now, -1), -1)
+
+	ui = frame(hs)
+	widgets.spinner(ui, {0, 0, 10, 1}, 250 * time.Millisecond, "wait")
+	expect_rows(t, screen_rows(&hs.buf)[:1], "⠋ wait")
+
+	ui = frame(hs)
+	start := ui.now
+	widgets.toast(ui, "one", .Info, time.Second)
+	widgets.toast(ui, "two", .Info, 5 * time.Second)
+	widgets.end(ui)
+	ui = frame(hs)
+	ui.now = {start._nsec + i64(2 * time.Second)} // "one" is gone: "two" moves up at once
+	widgets.end(ui)
+	testing.expect_value(t, hs.mem.toasts.count, 1)
+	testing.expect(t, !hs.mem.toasts.items[0].moving)
+}
+
 @(test)
 widget_modal_fades_in :: proc(t: ^testing.T) {
 	hs := harness(12, 5)

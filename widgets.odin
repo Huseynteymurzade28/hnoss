@@ -90,6 +90,7 @@ Ease :: anim.Ease
 ease :: anim.ease
 tween_set :: anim.tween_set
 spinner :: widgets.spinner
+reduce_motion :: widgets.reduce_motion
 Spinner_Kind :: widgets.Spinner_Kind
 Spinner_Options :: widgets.Spinner_Options
 sparkline :: widgets.sparkline

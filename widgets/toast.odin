@@ -140,7 +140,7 @@ draw_toasts :: proc(ui: ^Ui) {
 
 		target := f64(slot)
 		slot += h
-		if !t.placed {
+		if !t.placed || ui.mem.reduce_motion {
 			t.y, t.placed = target, true
 		} else {
 			t.y += (target - t.y) * (1 - math.exp(-dt * 14))

@@ -315,6 +315,19 @@ frame repaints the whole screen in the new depth.</p>
 <p>The color depth the environment asks for: NO_COLOR, COLORTERM, TERM and
 TERM_PROGRAM, as style.detect_color_depth reads them.</p>
 </div>
+<div class="sym" id="hnoss.set_reduce_motion">
+<h4><a href="#hnoss.set_reduce_motion">hnoss.set_reduce_motion</a><span>proc</span></h4>
+<pre><code>set_reduce_motion :: <span class="k">proc</span>(t: ^<a href="#hnoss.Terminal">Terminal</a>, on: bool)</code></pre>
+<p>Keeps the UI still (or lets it move again): tweens and modal fades arrive
+at once, toasts don't slide, spinners stand still and the cursor doesn't
+blink. At init it follows HNOSS_REDUCE_MOTION; this overrides it, e.g.
+from a setting or a --reduce-motion flag.</p>
+</div>
+<div class="sym" id="hnoss.detect_reduce_motion">
+<h4><a href="#hnoss.detect_reduce_motion">hnoss.detect_reduce_motion</a><span>proc</span></h4>
+<pre><code>detect_reduce_motion :: <span class="k">proc</span>() -&gt; bool</code></pre>
+<p>HNOSS_REDUCE_MOTION set to anything but &quot;&quot; or &quot;0&quot;.</p>
+</div>
 <div class="sym" id="hnoss.set_output_features">
 <h4><a href="#hnoss.set_output_features">hnoss.set_output_features</a><span>proc</span></h4>
 <pre><code>set_output_features :: <span class="k">proc</span>(t: ^<a href="#hnoss.Terminal">Terminal</a>, features: <a href="#hnoss.Output_Features">Output_Features</a>)</code></pre>
@@ -2012,7 +2025,8 @@ fills the area's height. Each row adds 8 levels of resolution.</p>
 <pre><code>spinner :: <span class="k">proc</span>(ui: ^<a href="#hnoss.Ui">Ui</a>, area: <a href="#hnoss.Rect">Rect</a>, elapsed: time.Duration, label := <span class="s">&quot;&quot;</span>, opts := <a href="#hnoss.Spinner_Options">Spinner_Options</a>{})</code></pre>
 <p>A one-cell activity indicator on the first row of <code>area</code>, followed by
 an optional markup <code>label</code>. The frame shown comes from <code>elapsed</code>, so it
-spins at the same speed whatever the frame rate:</p>
+spins at the same speed whatever the frame rate. With reduced motion it
+stays on its first frame:</p>
 <pre><code>start := time.tick_now()
 ...
 hnoss.spinner(ui, area, time.tick_since(start), &quot;Loading [dim]packages[/]&quot;)
@@ -2565,7 +2579,7 @@ there at once; after that, whenever <code>target</code> changes it moves over
 <pre><code>hnoss.gauge(ui, area, hnoss.tween(ui, &amp;shown, progress))
 </code></pre>
 <p>For something that should move from the start, begin with
-<code>hnoss.tween_set(&amp;shown, 0)</code>.</p>
+<code>hnoss.tween_set(&amp;shown, 0)</code>. With reduced motion it is always at <code>target</code>.</p>
 </div>
 </section>
 <section class="file">
@@ -2621,6 +2635,10 @@ focus.</p>
 	tooltip: <a href="#widgets.Tooltip_State">Tooltip_State</a>, <span class="c">// the tooltip waiting to open or showing (see `tooltip`)</span>
 	images:  <a href="#widgets.Images">Images</a>, <span class="c">// in the terminal (see `image`)</span>
 	animating: bool, <span class="c">// something drawn last frame is still moving (see `tween`)</span>
+	<span class="c">// Nothing moves: tweens and modal fades arrive at once, toasts don't</span>
+	<span class="c">// slide, spinners stand still and the cursor doesn't blink. The</span>
+	<span class="c">// Terminal sets it from HNOSS_REDUCE_MOTION; see set_reduce_motion.</span>
+	reduce_motion: bool,
 	clipboard: [<span class="k">dynamic</span>]u8, <span class="c">// what was copied last (see copy_to_clipboard)</span>
 	copied:    bool,        <span class="c">// ...this frame: the Terminal sends it with OSC 52</span>
 	frame:     u64,         <span class="c">// counts the frames: `begin` adds one</span>
@@ -2735,6 +2753,14 @@ anywhere, while <code>id</code> is the widget being dragged). Focus is not requi
 <div class="sym" id="widgets.consume">
 <h4><a href="#widgets.consume">widgets.consume</a><span>proc</span></h4>
 <pre><code>consume :: <span class="k">proc</span>(ui: ^<a href="#hnoss.Ui">Ui</a>, index: int)</code></pre>
+</div>
+<div class="sym" id="hnoss.reduce_motion">
+<h4><a href="#hnoss.reduce_motion">hnoss.reduce_motion</a><span>proc</span></h4>
+<pre><code>reduce_motion :: <span class="k">proc</span>(ui: ^<a href="#hnoss.Ui">Ui</a>) -&gt; bool</code></pre>
+<p>Whether the app was asked to keep still (Memory.reduce_motion): check it
+before animating something of your own.</p>
+<pre><code>if !hnoss.reduce_motion(ui) { draw_plasma(ui, t) }
+</code></pre>
 </div>
 </section>
 </section>

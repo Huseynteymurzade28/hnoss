@@ -284,6 +284,11 @@ events = hnoss.poll_events(&amp;term, hnoss.timeout(&amp;term, -1))   <span clas
 <p>The same works for a scroll offset: keep the line to go to, and draw from <code>int(math.round(tween(...)))</code>. <code>tween_set(&amp;shown, 0)</code> sets a value without moving, e.g. to start a bar from empty. <code>modal</code> takes a <code>fade</code> time. Without <code>timeout</code>, animations move only when something else wakes the loop.</p>
 <p>Easings: <code>.Linear</code>, and <code>In_</code>, <code>Out_</code> and <code>In_Out_</code> of <code>Quad</code>, <code>Cubic</code>, <code>Expo</code>, <code>Back</code> and <code>Elastic</code>; the default is <code>.Out_Cubic</code> over 250 ms. <code>ease(e, t)</code> is the curve alone. <code>Back</code> and <code>Elastic</code> overshoot, so clamp what must not. See <code>examples/tween</code>.</p>
 
+<h3 id="reduce-motion">Reduced motion</h3>
+<p>Some people find moving things on screen distracting or worse. With reduced motion on, nothing moves: tweens and modal fades arrive at once, toasts don't slide, spinners stay on their first frame and the cursor doesn't blink. <code>init</code> turns it on when <code>HNOSS_REDUCE_MOTION</code> is set to anything but <code>0</code>; override it from a setting or a flag, and check it before animating something of your own:</p>
+<pre><code>hnoss.set_reduce_motion(&amp;term, true)
+if !hnoss.reduce_motion(ui) { draw_plasma(ui, t) }</code></pre>
+
 <h2 id="theme">Themes</h2>
 <p>Every color a widget uses comes from <code>ui.theme</code>. Copy the default, change what you like, and pass it to <code>hnoss.ui</code>:</p>
 <pre><code>t := hnoss.DEFAULT_THEME
