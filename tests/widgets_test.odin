@@ -174,6 +174,25 @@ widget_focus_order_cycles_with_tab :: proc(t: ^testing.T) {
 	testing.expect_value(t, rest[0], ch('x'))
 }
 
+// Key releases never move a widget; they are left for the app.
+@(test)
+widget_key_releases_are_left_unhandled :: proc(t: ^testing.T) {
+	hs := harness(10, 3)
+	items := []string{"alpha", "beta", "gamma"}
+	st: widgets.List_State
+	a, b: widgets.Scroll_State
+	up := input.Key{code = .Down, kind = .Release}
+	tab := input.Key{code = .Tab, kind = .Release}
+	ui := frame(hs, up, tab)
+	widgets.focus_order(ui, {&a, &b})
+	widgets.focus(ui, &st)
+	widgets.list(ui, ui.area, items, &st)
+	testing.expect_value(t, st.selected, 0)
+	rest := widgets.unhandled(ui)
+	testing.expect_value(t, len(rest), 2)
+	testing.expect_value(t, rest[0], input.Event(up))
+}
+
 @(test)
 widget_list_keys_scroll_and_activate :: proc(t: ^testing.T) {
 	hs := harness(10, 3)

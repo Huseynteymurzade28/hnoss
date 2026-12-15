@@ -140,7 +140,7 @@ keymap_matches_keys_as_terminals_send_them :: proc(t: ^testing.T) {
 	km := keymap(t)
 	input.keymap_bind(&km, {"Shift+Tab", "back", ""})
 	out := make([dynamic]string, context.temp_allocator)
-	for k in ([]input.Key{{.Back_Tab, 0, {}}, {.Back_Tab, 0, {.Shift}}, {.Tab, 0, {.Shift}}, {.Char, 'G', {.Shift}}, {.Char, 'G', {}}}) {
+	for k in ([]input.Key{{code = .Back_Tab}, {code = .Back_Tab, mods = {.Shift}}, {code = .Tab, mods = {.Shift}}, {code = .Char, char = 'G', mods = {.Shift}}, {code = .Char, char = 'G'}}) {
 		input.keymap_feed(&km, k, {1}, &out)
 	}
 	testing.expect_value(t, strings.join(out[:], " ", context.temp_allocator), "back back back bottom bottom")

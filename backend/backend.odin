@@ -27,6 +27,13 @@ Option :: enum u8 {
 	// don't implement it ignore the request.
 	// https://sw.kovidgoyal.net/kitty/keyboard-protocol/
 	Kitty_Keyboard,
+	// With Kitty_Keyboard: also report key repeats and releases
+	// (Key.kind), for games and anything that reacts to keys being held.
+	// Asks for every key as an escape code (flags 1|2|4|8|16), which the
+	// parser turns back into the same Key events, text included. Widgets
+	// ignore releases; they reach `unhandled`. Off by default; terminals
+	// without the protocol only ever send presses.
+	Key_Release_Events,
 	// Report when the terminal window gains or loses focus (xterm ?1004)
 	// as Focus events. Off by default.
 	Focus_Events,
@@ -99,6 +106,9 @@ DISABLE_BRACKETED_PASTE :: "\x1b[?2004l"
 // current flags; a supporting terminal answers CSI ? flags u. The stack is
 // per screen, so push after entering the alt screen and pop before leaving.
 ENABLE_KITTY_KEYBOARD  :: "\x1b[>1u\x1b[?u"
+// Flags 31: disambiguate (1), event types (2), alternate keys (4), all keys
+// as escape codes (8) and the text they produce (16).
+ENABLE_KITTY_KEY_EVENTS :: "\x1b[>31u\x1b[?u"
 DISABLE_KITTY_KEYBOARD :: "\x1b[<u"
 ENABLE_FOCUS_EVENTS  :: "\x1b[?1004h"
 DISABLE_FOCUS_EVENTS :: "\x1b[?1004l"

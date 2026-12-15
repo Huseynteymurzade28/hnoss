@@ -23,7 +23,7 @@ actions :: proc(ui: ^Ui, km: ^input.Keymap) -> []string {
 	for ev, i in ui.events {
 		if ui.handled[i] { continue }
 		k, ok := ev.(input.Key)
-		if ok && input.keymap_feed(km, k, ui.now, &out) {
+		if ok && k.kind != .Release && input.keymap_feed(km, k, ui.now, &out) {
 			consume(ui, i)
 		}
 	}

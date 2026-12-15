@@ -53,7 +53,7 @@ input :: proc(ui: ^Ui, area: Rect, state: ^Input_State, opts := Input_Options{})
 
 	if focused(ui, state) {
 		for ev, i in ui.events {
-			if ui.handled[i] { continue }
+			if ui.handled[i] || released(ev) { continue }
 			switch e in ev {
 			case input.Key:
 				used, edited := edit_key(ui.mem, state, e, secret = opts.mask != "")

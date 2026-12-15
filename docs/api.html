@@ -2717,8 +2717,8 @@ Call it after drawing the widgets.</p>
 <pre><code>Key_Iter :: <span class="k">struct</span> {
 	i: int,
 }</code></pre>
-<p>Iterates this frame's not-yet-consumed key events, but only when the
-widget <code>id</code> has focus. Mark one as used with <code>consume(ui, i)</code>.</p>
+<p>Iterates this frame's not-yet-consumed key presses (and repeats; never
+releases), but only when the widget <code>id</code> has focus. Mark one as used with <code>consume(ui, i)</code>.</p>
 <pre><code>for k, i in next_key(ui, id, &amp;it) { ... consume(ui, i) }
 </code></pre>
 </div>
@@ -2897,12 +2897,24 @@ happened at <code>now</code>.</p>
 <h4><a href="#hnoss.Key_Modifiers">hnoss.Key_Modifiers</a><span>type</span></h4>
 <pre><code>Key_Modifiers :: <span class="k">bit_set</span>[<a href="#input.Key_Modifier">Key_Modifier</a>; u8]</code></pre>
 </div>
+<div class="sym" id="hnoss.Key_Kind">
+<h4><a href="#hnoss.Key_Kind">hnoss.Key_Kind</a><span>type</span></h4>
+<pre><code>Key_Kind :: <span class="k">enum</span> u8 {
+	Press,
+	Repeat,
+	Release,
+}</code></pre>
+<p>Press unless the app asked for Option.Key_Release_Events and the terminal
+speaks the kitty keyboard protocol; then held keys repeat and letting go
+of one is reported too.</p>
+</div>
 <div class="sym" id="hnoss.Key">
 <h4><a href="#hnoss.Key">hnoss.Key</a><span>type</span></h4>
 <pre><code>Key :: <span class="k">struct</span> {
 	code: <a href="#hnoss.Key_Code">Key_Code</a>,
 	char: rune,
 	mods: <a href="#hnoss.Key_Modifiers">Key_Modifiers</a>,
+	kind: <a href="#hnoss.Key_Kind">Key_Kind</a>,
 }</code></pre>
 <p>For printable keys code is .Char and char holds the rune exactly as typed
 ('A' for Shift+a; Shift is not added for it). Ctrl+letter is reported as
@@ -2969,11 +2981,20 @@ of keys. Allocated with the allocator given to the parser call.</p>
 <div class="sym" id="hnoss.is_char">
 <h4><a href="#hnoss.is_char">hnoss.is_char</a><span>proc</span></h4>
 <pre><code>is_char :: <span class="k">proc</span>(ev: <a href="#hnoss.Event">Event</a>, r: rune, mods: <a href="#hnoss.Key_Modifiers">Key_Modifiers</a> = {}) -&gt; bool</code></pre>
-<p>Convenience for the most common check: <code>if input.is_char(ev, 'q') {...}</code>.</p>
+<p>Convenience for the most common check: <code>if input.is_char(ev, 'q') {...}</code>.
+A repeat counts as a press; a release does not (see is_release).</p>
 </div>
 <div class="sym" id="hnoss.is_key">
 <h4><a href="#hnoss.is_key">hnoss.is_key</a><span>proc</span></h4>
 <pre><code>is_key :: <span class="k">proc</span>(ev: <a href="#hnoss.Event">Event</a>, code: <a href="#hnoss.Key_Code">Key_Code</a>, mods: <a href="#hnoss.Key_Modifiers">Key_Modifiers</a> = {}) -&gt; bool</code></pre>
+</div>
+<div class="sym" id="hnoss.is_release">
+<h4><a href="#hnoss.is_release">hnoss.is_release</a><span>proc</span></h4>
+<pre><code>is_release :: <span class="k">proc</span>(ev: <a href="#hnoss.Event">Event</a>) -&gt; (<a href="#hnoss.Key">Key</a>, bool)</code></pre>
+<p>A key was let go (needs Option.Key_Release_Events). Widgets ignore
+releases, so they always reach <code>unhandled</code>.</p>
+<pre><code>if k, ok := hnoss.is_release(ev); ok &amp;&amp; k.char == ' ' { stop_jump() }
+</code></pre>
 </div>
 <div class="sym" id="hnoss.is_focus">
 <h4><a href="#hnoss.is_focus">hnoss.is_focus</a><span>proc</span></h4>
@@ -4205,6 +4226,13 @@ restored (via SIGILL), but their message is lost with the alt screen.</p>
 	<span class="c">// don't implement it ignore the request.</span>
 	<span class="c">// https://sw.kovidgoyal.net/kitty/keyboard-protocol/</span>
 	Kitty_Keyboard,
+	<span class="c">// With Kitty_Keyboard: also report key repeats and releases</span>
+	<span class="c">// (Key.kind), for games and anything that reacts to keys being held.</span>
+	<span class="c">// Asks for every key as an escape code (flags 1|2|4|8|16), which the</span>
+	<span class="c">// parser turns back into the same Key events, text included. Widgets</span>
+	<span class="c">// ignore releases; they reach `unhandled`. Off by default; terminals</span>
+	<span class="c">// without the protocol only ever send presses.</span>
+	Key_Release_Events,
 	<span class="c">// Report when the terminal window gains or loses focus (xterm ?1004)</span>
 	<span class="c">// as Focus events. Off by default.</span>
 	Focus_Events,
@@ -4323,6 +4351,12 @@ sends CAN first to make sure the sequences after it are read cleanly.</p>
 Push flags 1 (disambiguate) onto the keyboard-mode stack, then query the
 current flags; a supporting terminal answers CSI ? flags u. The stack is
 per screen, so push after entering the alt screen and pop before leaving.</p>
+</div>
+<div class="sym" id="backend.ENABLE_KITTY_KEY_EVENTS">
+<h4><a href="#backend.ENABLE_KITTY_KEY_EVENTS">backend.ENABLE_KITTY_KEY_EVENTS</a><span>const</span></h4>
+<pre><code>ENABLE_KITTY_KEY_EVENTS :: <span class="s">&quot;\x1b[&gt;31u\x1b[?u&quot;</span></code></pre>
+<p>Flags 31: disambiguate (1), event types (2), alternate keys (4), all keys
+as escape codes (8) and the text they produce (16).</p>
 </div>
 <div class="sym" id="backend.DISABLE_KITTY_KEYBOARD">
 <h4><a href="#backend.DISABLE_KITTY_KEYBOARD">backend.DISABLE_KITTY_KEYBOARD</a><span>const</span></h4>

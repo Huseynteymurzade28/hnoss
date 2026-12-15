@@ -103,6 +103,7 @@ date_picker :: proc(ui: ^Ui, area: Rect, state: ^Calendar_State, opts := Calenda
 	if state.open && ui.popup == &state.open {
 		ui.popup = nil
 		for ev in ui.popup_events {
+			if released(ev) { continue }
 			#partial switch e in ev {
 			case input.Key:
 				#partial switch calendar_key(state, e, today) {

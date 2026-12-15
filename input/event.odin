@@ -32,6 +32,15 @@ Key_Modifier :: enum u8 {
 }
 Key_Modifiers :: bit_set[Key_Modifier; u8]
 
+// Press unless the app asked for Option.Key_Release_Events and the terminal
+// speaks the kitty keyboard protocol; then held keys repeat and letting go
+// of one is reported too.
+Key_Kind :: enum u8 {
+	Press,
+	Repeat,
+	Release,
+}
+
 // For printable keys code is .Char and char holds the rune exactly as typed
 // ('A' for Shift+a; Shift is not added for it). Ctrl+letter is reported as
 // the lowercase letter with .Ctrl.
@@ -39,6 +48,7 @@ Key :: struct {
 	code: Key_Code,
 	char: rune,
 	mods: Key_Modifiers,
+	kind: Key_Kind,
 }
 
 Mouse_Kind :: enum u8 {
@@ -88,14 +98,24 @@ Focus :: struct {
 }
 
 // Convenience for the most common check: `if input.is_char(ev, 'q') {...}`.
+// A repeat counts as a press; a release does not (see is_release).
 is_char :: proc(ev: Event, r: rune, mods: Key_Modifiers = {}) -> bool {
 	k, ok := ev.(Key)
-	return ok && k.code == .Char && k.char == r && k.mods == mods
+	return ok && k.kind != .Release && k.code == .Char && k.char == r && k.mods == mods
 }
 
 is_key :: proc(ev: Event, code: Key_Code, mods: Key_Modifiers = {}) -> bool {
 	k, ok := ev.(Key)
-	return ok && k.code == code && k.mods == mods
+	return ok && k.kind != .Release && k.code == code && k.mods == mods
+}
+
+// A key was let go (needs Option.Key_Release_Events). Widgets ignore
+// releases, so they always reach `unhandled`.
+//
+//	if k, ok := hnoss.is_release(ev); ok && k.char == ' ' { stop_jump() }
+is_release :: proc(ev: Event) -> (Key, bool) {
+	k, ok := ev.(Key)
+	return k, ok && k.kind == .Release
 }
 
 // `if input.is_focus(ev, false) { pause() }`: the window lost focus.

@@ -47,7 +47,7 @@ modal_begin :: proc(ui: ^Ui, open: ^bool) {
 @(private)
 modal_draw :: proc(ui: ^Ui, area: Rect, open: ^bool, title := "", fade: time.Duration = 0) -> (inner: Rect) {
 	for ev, i in ui.events {
-		if ui.handled[i] { continue }
+		if ui.handled[i] || released(ev) { continue }
 		#partial switch e in ev {
 		case input.Key:
 			if e.code == .Esc {

@@ -94,6 +94,7 @@ timeout :: proc(mem: ^Memory, now: time.Tick, wait_ms: int) -> int {
 @(private)
 tooltip_events :: proc(ui: ^Ui, events: []input.Event) {
 	for ev in events {
+		if released(ev) { continue }
 		#partial switch e in ev {
 		case input.Key:
 			ui.pointer_acted = true

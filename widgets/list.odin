@@ -130,7 +130,7 @@ edit_query :: proc(ui: ^Ui, state: ^List_State) -> (changed: bool) {
 		return false
 	}
 	for ev, i in ui.events {
-		if ui.handled[i] { continue }
+		if ui.handled[i] || released(ev) { continue }
 		before := state.query_len
 		used := true
 		#partial switch e in ev {
