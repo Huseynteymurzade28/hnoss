@@ -177,6 +177,7 @@ init :: proc(opts := DEFAULT_OPTIONS, allocator := context.allocator, inline_hei
 	t.widget_memory.images.out.allocator = allocator
 	t.widget_memory.images.drawn.allocator = allocator
 	t.widget_memory.images.next_id = rand.uint32() // other programs' images have ids too
+	t.widget_memory.reduce_motion = detect_reduce_motion()
 	if .Query_Caps in opts {
 		query_caps(&t)
 	}
@@ -336,9 +337,10 @@ end_frame :: proc(t: ^Terminal) -> Error {
 	widgets.images_draw_sixels(&t.widget_memory.images, back, sixels[:], &b.out)
 	if c := t.frame.cursor; c.visible && layout.rect_contains(back.area, c.x, c.y) {
 		buffer.move_to(&b.out, c.x, c.y)
-		shape := [2]u8{u8(c.shape), u8(c.blink)}
+		blink := c.blink && !t.widget_memory.reduce_motion
+		shape := [2]u8{u8(c.shape), u8(blink)}
 		if shape != t.cursor_shape {
-			append_cursor_shape(&b.out, c.shape, c.blink)
+			append_cursor_shape(&b.out, c.shape, blink)
 			t.cursor_shape = shape
 		}
 		backend.write(b, backend.SHOW_CURSOR)
@@ -423,6 +425,20 @@ detect_color_depth :: proc() -> Color_Depth {
 		term         = os.get_env("TERM", context.temp_allocator),
 		term_program = os.get_env("TERM_PROGRAM", context.temp_allocator),
 	})
+}
+
+// Keeps the UI still (or lets it move again): tweens and modal fades arrive
+// at once, toasts don't slide, spinners stand still and the cursor doesn't
+// blink. At init it follows HNOSS_REDUCE_MOTION; this overrides it, e.g.
+// from a setting or a --reduce-motion flag.
+set_reduce_motion :: proc(t: ^Terminal, on: bool) {
+	t.widget_memory.reduce_motion = on
+}
+
+// HNOSS_REDUCE_MOTION set to anything but "" or "0".
+detect_reduce_motion :: proc() -> bool {
+	v := os.get_env("HNOSS_REDUCE_MOTION", context.temp_allocator)
+	return v != "" && v != "0"
 }
 
 // Overrides the detected output features. The next frame repaints the

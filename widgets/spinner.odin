@@ -20,7 +20,8 @@ Spinner_Options :: struct {
 
 // A one-cell activity indicator on the first row of `area`, followed by
 // an optional markup `label`. The frame shown comes from `elapsed`, so it
-// spins at the same speed whatever the frame rate:
+// spins at the same speed whatever the frame rate. With reduced motion it
+// stays on its first frame:
 //
 //	start := time.tick_now()
 //	...
@@ -32,6 +33,7 @@ spinner :: proc(ui: ^Ui, area: Rect, elapsed: time.Duration, label := "", opts :
 	frames := SPINNER_FRAMES[opts.kind]
 	step := opts.interval if opts.interval > 0 else SPINNER_INTERVAL[opts.kind]
 	sym := frames[int(max(elapsed, 0) / step) % len(frames)]
+	if ui.mem.reduce_motion { sym = frames[0] }
 	w := max(text.width(sym), 1)
 	st := style.patch(ui.theme.accent, opts.style.? or_else {})
 	buffer.set_symbol(ui.buf, area.x, area.y, sym, w, st)

@@ -77,6 +77,10 @@ Memory :: struct {
 	tooltip: Tooltip_State, // the tooltip waiting to open or showing (see `tooltip`)
 	images:  Images, // in the terminal (see `image`)
 	animating: bool, // something drawn last frame is still moving (see `tween`)
+	// Nothing moves: tweens and modal fades arrive at once, toasts don't
+	// slide, spinners stand still and the cursor doesn't blink. The
+	// Terminal sets it from HNOSS_REDUCE_MOTION; see set_reduce_motion.
+	reduce_motion: bool,
 	clipboard: [dynamic]u8, // what was copied last (see copy_to_clipboard)
 	copied:    bool,        // ...this frame: the Terminal sends it with OSC 52
 	frame:     u64,         // counts the frames: `begin` adds one
@@ -371,4 +375,12 @@ consume :: proc(ui: ^Ui, index: int) {
 released :: proc(ev: input.Event) -> bool {
 	k, ok := ev.(input.Key)
 	return ok && k.kind == .Release
+}
+
+// Whether the app was asked to keep still (Memory.reduce_motion): check it
+// before animating something of your own.
+//
+//	if !hnoss.reduce_motion(ui) { draw_plasma(ui, t) }
+reduce_motion :: proc(ui: ^Ui) -> bool {
+	return ui.mem.reduce_motion
 }
