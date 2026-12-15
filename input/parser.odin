@@ -2,6 +2,7 @@ package input
 
 import "core:mem"
 import "core:strings"
+import "core:unicode"
 import "core:unicode/utf8"
 
 // Turns the raw byte stream from the terminal into Events. It is
@@ -310,6 +311,7 @@ parse_csi :: proc(b: []u8) -> (Event, int, Status) {
 	}
 
 	mods := decode_modifiers(params[1] if nparams > 1 else 1)
+	kind := key_kind(body)
 	code: Key_Code
 	switch final {
 	case 'A': code = .Up
@@ -322,7 +324,7 @@ parse_csi :: proc(b: []u8) -> (Event, int, Status) {
 	case 'Q': code = .F2
 	case 'R': code = .F3
 	case 'S': code = .F4
-	case 'Z': return Key{code = .Back_Tab, mods = mods + {.Shift}}, n, .Event
+	case 'Z': return Key{code = .Back_Tab, mods = mods + {.Shift}, kind = kind}, n, .Event
 	case '~':
 		if nparams == 0 { return nil, n, .Skip }
 		switch params[0] {
@@ -358,11 +360,78 @@ parse_csi :: proc(b: []u8) -> (Event, int, Status) {
 		if nparams == 0 { return nil, n, .Skip }
 		k, ok := csi_u_key(params[0], mods)
 		if !ok { return nil, n, .Skip }
+		if k.code == .Char {
+			k = typed_char(k, body, params[1] if nparams > 1 else 1)
+		}
+		k.kind = kind
 		return k, n, .Event
 	case:
 		return nil, n, .Skip // cursor reports, ...
 	}
-	return Key{code = code, mods = mods}, n, .Event
+	return Key{code = code, mods = mods, kind = kind}, n, .Event
+}
+
+// Up to 3 ':'-separated fields of the param at `index` (empty ones are 0),
+// and how many there are (0 if the param is absent).
+@(private)
+csi_fields :: proc(body: []u8, index: int) -> (f: [3]int, count: int) {
+	param := 0
+	for c in body {
+		if c == ';' {
+			param += 1
+			continue
+		}
+		if param != index { continue }
+		if count == 0 { count = 1 }
+		switch c {
+		case '0' ..= '9':
+			if count <= len(f) { f[count - 1] = min(f[count - 1] * 10 + int(c - '0'), MAX_PARAM) }
+		case ':':
+			count += 1
+		}
+	}
+	return
+}
+
+// With "report event types" (kitty flag 2) the modifiers param carries the
+// event as a sub-param: CSI ... ; mods:event. 1 press, 2 repeat, 3 release.
+@(private)
+key_kind :: proc(body: []u8) -> Key_Kind {
+	f, count := csi_fields(body, 1)
+	if count < 2 { return .Press }
+	switch f[1] {
+	case 2: return .Repeat
+	case 3: return .Release
+	}
+	return .Press
+}
+
+// With "report all keys as escape codes" (kitty flag 8) text keys arrive
+// as CSI key:shifted ; mods ; text u instead of as text. Turns them back
+// into what was typed: the text (flag 16) or the shifted key (flag 4), so
+// Shift+a is 'A' without .Shift like in legacy mode. Releases carry no text,
+// so the shifted key keeps a press and its release the same char.
+@(private)
+typed_char :: proc(k: Key, body: []u8, mods_param: int) -> Key {
+	k := k
+	if k.mods - {.Shift} != {} {
+		return k // Ctrl/Alt/Super combos keep the base key, as in legacy mode
+	}
+	text, ntext := csi_fields(body, 2)
+	keys, _ := csi_fields(body, 0)
+	caps_lock := mods_param > 1 && (mods_param - 1) & 64 != 0
+	switch {
+	case ntext == 1 && text[0] >= 0x20 && utf8.valid_rune(rune(text[0])):
+		k.char = rune(text[0])
+	case .Shift in k.mods && keys[1] >= 0x20 && utf8.valid_rune(rune(keys[1])):
+		k.char = rune(keys[1])
+	case .Shift in k.mods || caps_lock:
+		k.char = unicode.to_upper(k.char) if .Shift in k.mods != caps_lock else k.char
+	case:
+		return k
+	}
+	k.mods -= {.Shift}
+	return k
 }
 
 // Semicolon-separated decimal params; empty params are 0, ':' sub-params

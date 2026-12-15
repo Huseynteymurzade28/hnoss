@@ -112,6 +112,7 @@ place_popup :: proc(screen, field: Rect, width, height: int) -> Rect {
 popup_input :: proc(state: ^Select_State, events: []input.Event, rows: Rect, n: int) {
 	page := max(rows.height - 1, 1)
 	for ev in events {
+		if released(ev) { continue }
 		moved := false
 		#partial switch e in ev {
 		case input.Key:

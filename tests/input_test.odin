@@ -211,6 +211,47 @@ input_kitty_keypad_and_unknown_keys :: proc(t: ^testing.T) {
 	expect_events(t, "\x1b[57441;2u" + "b", ch('b'))             // Left Shift on its own: dropped
 }
 
+// With Option.Key_Release_Events: flags 1|2|4|8|16, every key as CSI u
+// with the event type as a sub-param of the modifiers and the text it typed.
+@(test)
+input_kitty_key_events :: proc(t: ^testing.T) {
+	rel :: proc(ev: input.Event) -> input.Event {
+		k := ev.(input.Key)
+		k.kind = .Release
+		return k
+	}
+	rep :: proc(ev: input.Event) -> input.Event {
+		k := ev.(input.Key)
+		k.kind = .Repeat
+		return k
+	}
+	expect_events(t, "\x1b[97;;97u", ch('a'))                    // press, with its text
+	expect_events(t, "\x1b[97;1:2;97u", rep(ch('a')))            // held down
+	expect_events(t, "\x1b[97;1:3u", rel(ch('a')))               // let go: no text
+	expect_events(t, "\x1b[97:65;2;65u", ch('A'))                // Shift+a types 'A'
+	expect_events(t, "\x1b[97:65;2:3u", rel(ch('A')))            // and its release matches
+	expect_events(t, "\x1b[97;65;65u", ch('A'))                  // Caps Lock
+	expect_events(t, "\x1b[97;65:3u", rel(ch('A')))
+	expect_events(t, "\x1b[601;;601u", ch('ə'))                  // a layout's own letters
+	expect_events(t, "\x1b[39;;233u", ch('é'))                   // dead key: the text wins
+	expect_events(t, "\x1b[97;5u", ch('a', {.Ctrl}))             // Ctrl keeps the base key
+	expect_events(t, "\x1b[97:65;6u", ch('a', {.Shift, .Ctrl}))
+	expect_events(t, "\x1b[32;;32u", ch(' '))
+	expect_events(t, "\x1b[13;1:3u", rel(key(.Enter)))
+	expect_events(t, "\x1b[1;1:3A", rel(key(.Up)))               // legacy-form keys too
+	expect_events(t, "\x1b[1;5:2D", rep(key(.Left, {.Ctrl})))
+	expect_events(t, "\x1b[15;1:3~", rel(key(.F5)))
+	expect_events(t, "\x1b[57441;2:3u" + "b", ch('b'))           // modifier keys: dropped
+
+	testing.expect(t, !input.is_char(rel(ch('q')), 'q'))
+	testing.expect(t, input.is_char(rep(ch('q')), 'q'))
+	testing.expect(t, !input.is_key(rel(key(.Esc)), .Esc))
+	k, ok := input.is_release(rel(ch('q')))
+	testing.expect(t, ok && k.char == 'q')
+	_, ok = input.is_release(ch('q'))
+	testing.expect(t, !ok)
+}
+
 @(test)
 input_kitty_capability_reply :: proc(t: ^testing.T) {
 	p: input.Parser

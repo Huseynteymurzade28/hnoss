@@ -295,7 +295,7 @@ build_sequences :: proc "contextless" (opts: Options) {
 	if .Hide_Cursor in opts { push_enter(HIDE_CURSOR) }
 	if .Bracketed_Paste in opts { push_enter(ENABLE_BRACKETED_PASTE) }
 	if .Mouse_Capture in opts { push_enter(ENABLE_MOUSE) }
-	if .Kitty_Keyboard in opts { push_enter(ENABLE_KITTY_KEYBOARD) }
+	if .Kitty_Keyboard in opts { push_enter(ENABLE_KITTY_KEY_EVENTS if .Key_Release_Events in opts else ENABLE_KITTY_KEYBOARD) }
 	if .Focus_Events in opts { push_enter(ENABLE_FOCUS_EVENTS) }
 	push_enter(PUSH_TITLE)
 	if .Inline not_in opts {

@@ -121,7 +121,7 @@ file_picker :: proc(ui: ^Ui, area: Rect, state: ^File_Picker_State, opts := File
 			for e, i in ui.events {
 				if ui.handled[i] { continue }
 				k, is_key := e.(input.Key)
-				if !is_key { continue }
+				if !is_key || k.kind == .Release { continue }
 				switch {
 				case k.code == .Backspace && k.mods == {}:
 					file_picker_up(state)

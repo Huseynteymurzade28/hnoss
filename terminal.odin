@@ -32,6 +32,7 @@ assertion_failure_proc :: backend.assertion_failure_proc
 Event :: input.Event
 Key :: input.Key
 Key_Code :: input.Key_Code
+Key_Kind :: input.Key_Kind
 Key_Modifiers :: input.Key_Modifiers
 Mouse :: input.Mouse
 Paste :: input.Paste
@@ -44,6 +45,7 @@ caps_version :: input.caps_version
 is_char :: input.is_char
 is_focus :: input.is_focus
 is_key :: input.is_key
+is_release :: input.is_release
 parse_key :: input.parse_key
 key_name :: input.key_name
 Binding :: input.Binding

@@ -1,7 +1,8 @@
 // Phase 3 example: prints every input event as it arrives.
 // Mouse capture is on, so clicks, drags, motion and the wheel show up too;
 // paste something to see a bracketed Paste event, switch to another window
-// and back for Focus events. The bottom line shows what the terminal said
+// and back for Focus events. In a terminal with the kitty keyboard
+// protocol, held keys show Repeat and letting go shows Release. The bottom line shows what the terminal said
 // about itself (term.caps) and what hnoss made of it.
 //   Ctrl+C  quit   (q is just another key here)
 package main
@@ -20,7 +21,7 @@ MAX_LOG :: 1000
 main :: proc() {
 	context.assertion_failure_proc = backend.assertion_failure_proc
 
-	term, err := hnoss.init(hnoss.DEFAULT_OPTIONS + {.Mouse_Capture, .Focus_Events})
+	term, err := hnoss.init(hnoss.DEFAULT_OPTIONS + {.Mouse_Capture, .Focus_Events, .Key_Release_Events})
 	if err != .None {
 		fmt.eprintfln("hnoss: init failed: %v", err)
 		os.exit(1)
@@ -95,7 +96,8 @@ describe :: proc(ev: hnoss.Event) -> string {
 	switch e in ev {
 	case input.Key:
 		name := fmt.tprintf("'%c'", e.char) if e.code == .Char else fmt.tprint(e.code)
-		return fmt.aprintf("Key     %s%s", mods_prefix(e.mods), name)
+		kind := "" if e.kind == .Press else fmt.tprintf("  (%v)", e.kind)
+		return fmt.aprintf("Key     %s%s%s", mods_prefix(e.mods), name, kind)
 	case input.Mouse:
 		btn := "" if e.button == .None else fmt.tprintf(" %v", e.button)
 		return fmt.aprintf("Mouse   %s%v%s at (%d, %d)", mods_prefix(e.mods), e.kind, btn, e.x, e.y)

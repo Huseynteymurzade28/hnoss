@@ -96,7 +96,7 @@ menu_bar :: proc(ui: ^Ui, area: Rect, menus: []Menu, state: ^Menu_State) -> (id:
 		id, chosen = menu_input(ui, state, bar, ui.popup_events)
 	} else if !state.open {
 		for ev, i in ui.events {
-			if ui.handled[i] { continue }
+			if ui.handled[i] || released(ev) { continue }
 			#partial switch e in ev {
 			case input.Key:
 				switch {
@@ -220,6 +220,7 @@ menu_input :: proc(ui: ^Ui, state: ^Menu_State, bar: Menu_Bar_Info, events: []in
 	}
 
 	for ev in events {
+		if released(ev) { continue }
 		anchor := Rect{state.x, state.y, 1, 1}
 		if is_bar { anchor = bar.titles[state.menu] }
 		popups := menu_layout(ui.area, root, state, anchor, is_bar)

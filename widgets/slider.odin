@@ -185,7 +185,7 @@ number_input :: proc(ui: ^Ui, area: Rect, state: ^Number_State, opts := Number_O
 
 	if has_focus {
 		for ev, i in ui.events {
-			if ui.handled[i] { continue }
+			if ui.handled[i] || released(ev) { continue }
 			#partial switch e in ev {
 			case input.Key:
 				if number_key(ui.mem, state, e, opts, step) { consume(ui, i) }

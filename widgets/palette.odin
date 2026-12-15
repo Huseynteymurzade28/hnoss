@@ -49,7 +49,7 @@ palette :: proc(ui: ^Ui, items: []string, state: ^Palette_State, opts := Palette
 	page := max(max_rows - 1, 1)
 	enter := false
 	for e, i in ui.events {
-		if ui.handled[i] { continue }
+		if ui.handled[i] || released(e) { continue }
 		used := true
 		#partial switch k in e {
 		case ev.Key:
@@ -107,7 +107,7 @@ palette :: proc(ui: ^Ui, items: []string, state: ^Palette_State, opts := Palette
 		if r := state.offset + y - rows.y; r < n { hot = r }
 	}
 	for e, i in ui.events {
-		if ui.handled[i] || !state.open { continue }
+		if ui.handled[i] || released(e) || !state.open { continue }
 		#partial switch v in e {
 		case ev.Key:
 			if v.code != .Esc { continue }

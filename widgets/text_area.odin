@@ -42,7 +42,7 @@ text_area :: proc(ui: ^Ui, area: Rect, state: ^Input_State, opts := Text_Area_Op
 	moved := false
 	if focused(ui, state) {
 		for ev, i in ui.events {
-			if ui.handled[i] { continue }
+			if ui.handled[i] || released(ev) { continue }
 			edited := false
 			switch e in ev {
 			case input.Key:

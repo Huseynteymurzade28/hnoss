@@ -296,7 +296,7 @@ focus_order :: proc(ui: ^Ui, order: []rawptr) {
 	for ev, i in ui.events {
 		if ui.handled[i] { continue }
 		k, ok := ev.(input.Key)
-		if !ok { continue }
+		if !ok || k.kind == .Release { continue }
 		switch {
 		case k.code == .Tab && k.mods == {}:
 			cur = (cur + 1) % len(order)
@@ -320,8 +320,8 @@ unhandled :: proc(ui: ^Ui) -> []input.Event {
 	return out[:]
 }
 
-// Iterates this frame's not-yet-consumed key events, but only when the
-// widget `id` has focus. Mark one as used with `consume(ui, i)`.
+// Iterates this frame's not-yet-consumed key presses (and repeats; never
+// releases), but only when the widget `id` has focus. Mark one as used with `consume(ui, i)`.
 //
 //	for k, i in next_key(ui, id, &it) { ... consume(ui, i) }
 Key_Iter :: struct {
@@ -336,7 +336,7 @@ next_key :: proc(ui: ^Ui, id: rawptr, it: ^Key_Iter) -> (k: input.Key, index: in
 		i := it.i
 		it.i += 1
 		if ui.handled[i] { continue }
-		if key, is_key := ui.events[i].(input.Key); is_key {
+		if key, is_key := ui.events[i].(input.Key); is_key && key.kind != .Release {
 			return key, i, true
 		}
 	}
@@ -363,4 +363,12 @@ next_mouse :: proc(ui: ^Ui, id: rawptr, area: Rect, it: ^Key_Iter) -> (m: input.
 
 consume :: proc(ui: ^Ui, index: int) {
 	ui.handled[index] = true
+}
+
+// A key being let go (Option.Key_Release_Events): widgets skip these and
+// leave them for `unhandled`.
+@(private)
+released :: proc(ev: input.Event) -> bool {
+	k, ok := ev.(input.Key)
+	return ok && k.kind == .Release
 }
