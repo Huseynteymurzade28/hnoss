@@ -4046,6 +4046,35 @@ widget_markdown_inline :: proc(t: ^testing.T) {
 	testing.expect_value(t, show(hs, &doc, ""), "")
 }
 
+// Closing indented code read its lines as spans (#102): a line after it
+// panicked, or, after a hard break earlier on, its last line was dropped.
+@(test)
+widget_markdown_code_then_text :: proc(t: ^testing.T) {
+	hs := harness(20, 8)
+	doc: widgets.Markdown
+	defer widgets.markdown_destroy(&doc)
+	widgets.markdown_parse(&doc, "    code\nx")
+	ui := frame(hs)
+	widgets.markdown_view(ui, {0, 0, 20, 8}, &doc)
+	expect_screen(t, &hs.buf, `
+		 code
+
+		x
+	`)
+	widgets.markdown_parse(&doc, "a  \nb\n\n    one\n    two\n\nx")
+	ui = frame(hs)
+	widgets.markdown_view(ui, {0, 0, 20, 8}, &doc)
+	expect_screen(t, &hs.buf, `
+		a
+		b
+
+		 one
+		 two
+
+		x
+	`)
+}
+
 @(test)
 widget_table_no_selection :: proc(t: ^testing.T) {
 	hs := harness(10, 3)

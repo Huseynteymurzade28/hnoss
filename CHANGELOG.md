@@ -3,7 +3,7 @@
 All notable changes to hnoss. Versions are git tags; pin one by checking it
 out in the submodule (`git -C libs/hnoss checkout v0.3.0`).
 
-## v0.3.0 (unreleased)
+## v0.3.0 (2026-12-16)
 
 The biggest release yet: macOS and FreeBSD, images, inline mode, menus,
 pickers, markdown, and a keymap layer, plus a tutorial and an API reference.
@@ -86,6 +86,8 @@ pickers, markdown, and a keymap layer, plus a tutorial and an API reference.
 ### Fixes
 
 - The overlay's scrollbar no longer takes `&offset` of a local (#69).
+- Markdown: an indented code block followed by a line no longer panics or
+  drops a line of code (#102).
 
 ## v0.2.0 (2026-11-02)
 

@@ -384,8 +384,9 @@ md_block :: proc(p: ^Md_Parser, b: Md_Block) -> int {
 md_close :: proc(p: ^Md_Parser) {
 	if p.open >= 0 {
 		b := &p.doc.blocks[p.open]
-		// A hard break at the very end draws nothing.
-		if b.count > 0 && .Break in p.doc.spans[b.first + b.count - 1].flags {
+		// A hard break at the very end draws nothing. (A code block's first
+		// and count are lines, not spans.)
+		if b.kind != .Code && b.count > 0 && .Break in p.doc.spans[b.first + b.count - 1].flags {
 			b.count -= 1
 		}
 	}
