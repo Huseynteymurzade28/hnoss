@@ -17,6 +17,11 @@ out in the submodule (`git -C libs/hnoss checkout v0.3.0`).
   changed cell landed one column left. It now moves the cursor explicitly
   after such a cell, and `input` no longer draws a lone combining mark as a
   cell of its own (#104).
+- **Text drawn through a pen no longer holds invalid UTF-8.** A grapheme
+  longer than a cell's 35 bytes (stacked combining marks, long ZWJ
+  sequences) was cut mid-rune in labels, lists, logs and markdown. It is now
+  cut at a rune boundary, as `set_string` already did; the shared helper is
+  `buffer.fit_symbol` (#105).
 
 ## v0.3.0 (2026-12-16)
 
