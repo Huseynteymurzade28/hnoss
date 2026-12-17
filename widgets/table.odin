@@ -280,9 +280,9 @@ table_sort :: proc(rows: [][]string, state: ^Table_State) {
 // -1, 0 or 1: as numbers when both start with one, else as text.
 @(private)
 compare_cells :: proc(a, b: string) -> int {
-	x, nx, okx := strconv.parse_f64_prefix(a)
-	y, ny, oky := strconv.parse_f64_prefix(b)
-	if okx && oky && nx > 0 && ny > 0 {
+	if starts_with_number(a) && starts_with_number(b) {
+		x, _, _ := strconv.parse_f64_prefix(a)
+		y, _, _ := strconv.parse_f64_prefix(b)
 		switch {
 		case x < y: return -1
 		case x > y: return 1
@@ -292,5 +292,17 @@ compare_cells :: proc(a, b: string) -> int {
 	la := strings.to_lower(a, context.temp_allocator)
 	lb := strings.to_lower(b, context.temp_allocator)
 	return strings.compare(la, lb)
+}
+
+// A digit, or a sign or '.' followed by one ("-3", ".5", "+.5"). Words that
+// parse_f64_prefix also takes, such as "nano", "info" and "Infinity", don't
+// count: NaN would compare equal to every number and break the sort.
+@(private)
+starts_with_number :: proc(s: string) -> bool {
+	is_digit :: proc(s: string, i: int) -> bool { return i < len(s) && s[i] >= '0' && s[i] <= '9' }
+	i := 0
+	if i < len(s) && (s[i] == '+' || s[i] == '-') { i += 1 }
+	if i < len(s) && s[i] == '.' { i += 1 }
+	return is_digit(s, i)
 }
 
