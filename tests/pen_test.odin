@@ -1,6 +1,7 @@
 package tests
 
 import "core:strings"
+import "core:unicode/utf8"
 import "core:testing"
 import "../buffer"
 import "../pen"
@@ -147,4 +148,15 @@ markup_nesting_and_colors :: proc(t: ^testing.T) {
 markup_literals :: proc(t: ^testing.T) {
 	rows, _, _ := render(40, 1, proc(p: ^pen.Pen) { pen.markup(p, "[[b] page [1/3] [x] [nope red] a]b [") })
 	expect_rows(t, rows, "[b] page [1/3] [x] [nope red] a]b [")
+}
+
+@(test)
+pen_long_cluster_is_cut_at_a_rune :: proc(t: ^testing.T) {
+	// "e" + 15 combining marks of 3 bytes: one 46-byte cluster (#105).
+	rows, _, b := render(5, 1, proc(p: ^pen.Pen) { pen.write(p, strings.concatenate({"e", strings.repeat("\u20d0", 15, context.temp_allocator), "x"}, context.temp_allocator)) })
+	sym := buffer.cell_symbol(buffer.get(&b, 0, 0))
+	testing.expect_value(t, len(sym), 34)
+	testing.expect(t, utf8.valid_string(sym))
+	testing.expect_value(t, buffer.cell_symbol(buffer.get(&b, 1, 0)), "x")
+	testing.expect_value(t, len(rows), 1)
 }
