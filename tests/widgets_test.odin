@@ -2130,6 +2130,36 @@ widget_number_input :: proc(t: ^testing.T) {
 }
 
 @(test)
+widget_number_input_too_long_to_edit :: proc(t: ^testing.T) {
+	// 1e40 formats to 41 digits, more than the field's text holds (#109):
+	// focusing and leaving it must not change it.
+	hs := harness(10, 1)
+	n := widgets.Number_State{value = 1e40}
+	other: int
+	ui := frame(hs)
+	widgets.number_input(ui, ui.area, &n)
+	ui = frame(hs, ch('5'))
+	widgets.focus(ui, &n)
+	testing.expect(t, !widgets.number_input(ui, ui.area, &n))
+	testing.expect_value(t, len(widgets.unhandled(ui)), 1) // can't be typed into
+	ui = frame(hs)
+	widgets.focus(ui, &other)
+	testing.expect(t, !widgets.number_input(ui, ui.area, &n))
+	testing.expect_value(t, n.value, 1e40)
+
+	// Steps still work on it.
+	big := widgets.Number_Options{step = 1e39}
+	ui = frame(hs, key(.Up))
+	widgets.focus(ui, &n)
+	testing.expect(t, widgets.number_input(ui, ui.area, &n, big))
+	testing.expect_value(t, n.value, 1e40 + 1e39)
+	ui = frame(hs)
+	widgets.focus(ui, &other)
+	widgets.number_input(ui, ui.area, &n, big)
+	testing.expect_value(t, n.value, 1e40 + 1e39)
+}
+
+@(test)
 widget_number_input_decimals :: proc(t: ^testing.T) {
 	hs := harness(10, 1)
 	n := widgets.Number_State{value = 1.25}

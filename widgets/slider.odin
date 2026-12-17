@@ -159,7 +159,8 @@ NUMBER_MAX_LEN :: 32
 // when `decimals` > 0, a leading minus when it can go below zero). The
 // text becomes the value, clamped and rounded, on Enter (which sets
 // state.submitted), a step, or losing focus; Esc puts back the value.
-// Clicking focuses it; clicking "−" or "+" or the wheel steps it.
+// Clicking focuses it; clicking "−" or "+" or the wheel steps it. A value
+// whose text passes 32 characters (1e40) can only be stepped, not typed.
 // Returns true when `state.value` changed.
 //
 //	hnoss.number_input(ui, row, &qty, {min = 1, max = 99})
@@ -190,6 +191,7 @@ number_input :: proc(ui: ^Ui, area: Rect, state: ^Number_State, opts := Number_O
 			case input.Key:
 				if number_key(ui.mem, state, e, opts, step) { consume(ui, i) }
 			case input.Paste:
+				if !state.editing { continue }
 				tmp := number_text(state)
 				insert(&tmp, single_line(e.text))
 				number_keep(state, &tmp, opts)
@@ -248,6 +250,17 @@ number_input :: proc(ui: ^Ui, area: Rect, state: ^Number_State, opts := Number_O
 // One key for a focused number_input; true if it was used.
 @(private)
 number_key :: proc(m: ^Memory, state: ^Number_State, k: input.Key, opts: Number_Options, step: f64) -> bool {
+	if !state.editing { // too long to edit: steps and Enter only
+		#partial switch k.code {
+		case .Up:        number_step(state, opts, step)
+		case .Down:      number_step(state, opts, -step)
+		case .Page_Up:   number_step(state, opts, step * 10)
+		case .Page_Down: number_step(state, opts, -step * 10)
+		case .Enter:     state.submitted = true
+		case:            return false
+		}
+		return true
+	}
 	#partial switch k.code {
 	case .Up:        number_step(state, opts, step)
 	case .Down:      number_step(state, opts, -step)
@@ -330,10 +343,17 @@ number_step :: proc(state: ^Number_State, opts: Number_Options, by: f64) {
 	if state.editing { number_load(state, opts) }
 }
 
-// Puts the value in the text, with the caret at the end.
+// Puts the value in the text, with the caret at the end. A value whose
+// text is longer than the buffer can't be edited as text: it is shown as
+// it is, and only steps change it, so a cut text is never read back.
 @(private)
 number_load :: proc(state: ^Number_State, opts: Number_Options) {
-	state.len = copy(state.buf[:], number_format(state.value, opts))
+	s := number_format(state.value, opts)
+	if len(s) > NUMBER_MAX_LEN {
+		state.len, state.cursor, state.editing = 0, 0, false
+		return
+	}
+	state.len = copy(state.buf[:], s)
 	state.cursor = state.len
 	state.editing = true
 }

@@ -1987,7 +1987,8 @@ input, but only keys that keep it a number are taken (digits, one point
 when <code>decimals</code> &gt; 0, a leading minus when it can go below zero). The
 text becomes the value, clamped and rounded, on Enter (which sets
 state.submitted), a step, or losing focus; Esc puts back the value.
-Clicking focuses it; clicking &quot;−&quot; or &quot;+&quot; or the wheel steps it.
+Clicking focuses it; clicking &quot;−&quot; or &quot;+&quot; or the wheel steps it. A value
+whose text passes 32 characters (1e40) can only be stepped, not typed.
 Returns true when <code>state.value</code> changed.</p>
 <pre><code>hnoss.number_input(ui, row, &amp;qty, {min = 1, max = 99})
 </code></pre>
