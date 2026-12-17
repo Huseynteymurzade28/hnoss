@@ -36,6 +36,10 @@ out in the submodule (`git -C libs/hnoss checkout v0.3.0`).
   `actions` fired once while held, and a repeat in the middle of a chord
   dropped it. `normalize_key` now clears `kind`, and `keymap_feed` ignores
   releases (#108).
+- **`number_input` no longer changes a long value on focus.** Text past 32
+  characters (1e40, or many digits with `decimals`) was cut when the field
+  was focused and read back when it lost focus: 1e40 became 1e31. Such a
+  value is now shown whole and only stepped, never typed into (#109).
 
 ## v0.3.0 (2026-12-16)
 
