@@ -3,6 +3,7 @@ package tests
 import "base:runtime"
 import "core:math"
 import "core:os"
+import "core:slice"
 import "core:strings"
 import "core:testing"
 import "core:time"
@@ -3193,6 +3194,27 @@ widget_palette :: proc(t: ^testing.T) {
 	i, ok = widgets.palette(ui, commands, &pal, {width = 26, max_rows = 3})
 	testing.expect(t, ok)
 	testing.expect_value(t, i, 1)
+}
+
+@(test)
+widget_table_sort_words_like_nan_inf :: proc(t: ^testing.T) {
+	// "nano", "Nancy", "info.txt" are words, not NaN and Inf (#106): the
+	// result must not depend on the order the rows came in.
+	want := []string{"3", "7", "42", "apple", "info.txt", "Nancy", "nano"}
+	orders := [][]string{
+		{"nano", "42", "Nancy", "7", "apple", "info.txt", "3"},
+		{"3", "info.txt", "apple", "7", "Nancy", "42", "nano"},
+	}
+	for order in orders {
+		rows := make([][]string, len(order), context.temp_allocator)
+		for c, i in order { rows[i] = slice.clone([]string{c}, context.temp_allocator) }
+		st: widgets.Table_State
+		st.sort = 0
+		widgets.table_sort(rows, &st)
+		for w, i in want {
+			testing.expectf(t, rows[i][0] == w, "from %v: row %d = %q, want %q", order, i, rows[i][0], w)
+		}
+	}
 }
 
 @(test)

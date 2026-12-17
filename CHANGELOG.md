@@ -22,6 +22,11 @@ out in the submodule (`git -C libs/hnoss checkout v0.3.0`).
   sequences) was cut mid-rune in labels, lists, logs and markdown. It is now
   cut at a rune boundary, as `set_string` already did; the shared helper is
   `buffer.fit_symbol` (#105).
+- **`table_sort` no longer takes words such as "nano", "Nancy" or
+  "info.txt" for NaN and Inf.** They sorted as numbers, and NaN broke the
+  ordering, so the result depended on the rows' starting order. Only a
+  cell that starts with a digit (after an optional sign or ".") counts as a
+  number now (#106).
 
 ## v0.3.0 (2026-12-16)
 
