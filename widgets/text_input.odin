@@ -115,7 +115,7 @@ input :: proc(ui: ^Ui, area: Rect, state: ^Input_State, opts := Input_Options{})
 			if opts.mask != "" {
 				cluster, w = opts.mask, text.width(opts.mask)
 			}
-			if col >= state.scroll && col + w <= state.scroll + W {
+			if w > 0 && col >= state.scroll && col + w <= state.scroll + W {
 				st := ui.theme.selected if has_sel && at >= sel_from && at < sel_to else ui.theme.input
 				buffer.set_symbol(ui.buf, area.x + col - state.scroll, area.y, cluster, w, st)
 			}

@@ -103,7 +103,9 @@ diff :: proc(
 					append(out, ..n.symbol[:n.len])
 				}
 				cur_x, cur_y = x + max(int(n.width), 1), y
-				if resync { cur_x = -1 }
+				// A cell that writes nothing, or nothing with width, leaves the
+				// cursor where it was: move explicitly before the next one.
+				if resync || (n.image.id == 0 && (n.width == 0 || n.len == 0)) { cur_x = -1 }
 			}
 			to_skip = max(int(n.width) - 1, 0)
 			invalidated = max(max(int(n.width), int(p.width)), invalidated) - 1
