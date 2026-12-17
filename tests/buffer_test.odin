@@ -42,6 +42,18 @@ diff_single_cell_moves_cursor_once :: proc(t: ^testing.T) {
 }
 
 @(test)
+diff_moves_after_zero_width_cell :: proc(t: ^testing.T) {
+	prev, next := make_pair(10, 1)
+	defer destroy_pair(&prev, &next)
+	buffer.set_symbol(&next, 0, 0, "\u0301", 0, {})
+	buffer.set_symbol(&next, 1, 0, "x", 1, {})
+	buffer.set_symbol(&next, 2, 0, "", 1, {})
+	buffer.set_symbol(&next, 3, 0, "y", 1, {})
+	// "x" and "y" go to their own columns, not where the cursor stopped.
+	testing.expect_value(t, diff_string(&prev, &next), "\x1b[1;1H\u0301\x1b[1;2Hx\x1b[1;4Hy")
+}
+
+@(test)
 diff_drops_del_and_c1_controls :: proc(t: ^testing.T) {
 	prev, next := make_pair(10, 1)
 	defer destroy_pair(&prev, &next)

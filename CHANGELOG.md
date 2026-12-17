@@ -12,6 +12,11 @@ out in the submodule (`git -C libs/hnoss checkout v0.3.0`).
   as a file name with U+009B (CSI) could clear the screen. They are now
   clusters of their own with width 0, which drawing skips, and pastes into
   `input` and `text_area` drop them (#103).
+- **A zero-width cell no longer shifts what follows it on screen.** `diff`
+  took every cell to move the cursor at least one column, so the next
+  changed cell landed one column left. It now moves the cursor explicitly
+  after such a cell, and `input` no longer draws a lone combining mark as a
+  cell of its own (#104).
 
 ## v0.3.0 (2026-12-16)
 

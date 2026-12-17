@@ -586,6 +586,19 @@ widget_text_area_paste_drops_c1 :: proc(t: ^testing.T) {
 }
 
 @(test)
+widget_input_skips_zero_width_cluster :: proc(t: ^testing.T) {
+	hs := harness(6, 1)
+	st: widgets.Input_State
+	defer widgets.input_destroy(&st)
+	widgets.input_set(&st, "\u0301") // a lone combining mark, as a dead key sends it
+	ui := frame(hs)
+	widgets.input(ui, ui.area, &st)
+	for x in 0 ..< 6 {
+		testing.expectf(t, buffer.get(&hs.buf, x, 0).width > 0, "cell %d has width 0", x)
+	}
+}
+
+@(test)
 widget_input_not_focused_ignores_keys :: proc(t: ^testing.T) {
 	hs := harness(10, 1)
 	st: widgets.Input_State
