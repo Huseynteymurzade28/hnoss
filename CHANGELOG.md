@@ -1,9 +1,12 @@
 # Changelog
 
 All notable changes to hnoss. Versions are git tags; pin one by checking it
-out in the submodule (`git -C libs/hnoss checkout v0.3.0`).
+out in the submodule (`git -C libs/hnoss checkout v0.3.1`).
 
-## Unreleased
+## v0.3.1 (2026-12-17)
+
+Fixes from a code review of v0.3.0. Nothing is removed or renamed; two
+procs are new, `text.is_control` and `buffer.fit_symbol`.
 
 ### Fixes
 
