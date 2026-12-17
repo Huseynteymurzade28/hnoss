@@ -50,15 +50,20 @@ cell_symbol :: proc(c: ^Cell) -> string {
 	return string(c.symbol[:c.len])
 }
 
-cell_set_symbol :: proc(c: ^Cell, s: string, width: int) {
+// The longest prefix of `s` that fits in a cell, MAX_SYMBOL bytes, never
+// cutting a UTF-8 sequence in half.
+fit_symbol :: proc "contextless" (s: string) -> string {
 	n := min(len(s), MAX_SYMBOL)
-	// Don't cut a UTF-8 sequence in half.
 	for n > 0 && n < len(s) && !utf8.rune_start(s[n]) {
 		n -= 1
 	}
+	return s[:n]
+}
+
+cell_set_symbol :: proc(c: ^Cell, s: string, width: int) {
 	c.symbol = {} // keep unused bytes zero so Cells compare with ==
 	c.image = {}
-	copy(c.symbol[:], s[:n])
+	n := copy(c.symbol[:], fit_symbol(s))
 	c.len = u8(n)
 	c.width = u8(width)
 }

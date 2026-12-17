@@ -4016,6 +4016,12 @@ cells blank and reports the image, to be drawn over them after the text.</p>
 <h4><a href="#buffer.cell_symbol">buffer.cell_symbol</a><span>proc</span></h4>
 <pre><code>cell_symbol :: <span class="k">proc</span>(c: ^<a href="#buffer.Cell">Cell</a>) -&gt; string</code></pre>
 </div>
+<div class="sym" id="buffer.fit_symbol">
+<h4><a href="#buffer.fit_symbol">buffer.fit_symbol</a><span>proc</span></h4>
+<pre><code>fit_symbol :: <span class="k">proc</span> <span class="s">&quot;contextless&quot;</span> (s: string) -&gt; string</code></pre>
+<p>The longest prefix of <code>s</code> that fits in a cell, MAX_SYMBOL bytes, never
+cutting a UTF-8 sequence in half.</p>
+</div>
 <div class="sym" id="buffer.cell_set_symbol">
 <h4><a href="#buffer.cell_set_symbol">buffer.cell_set_symbol</a><span>proc</span></h4>
 <pre><code>cell_set_symbol :: <span class="k">proc</span>(c: ^<a href="#buffer.Cell">Cell</a>, s: string, width: int)</code></pre>

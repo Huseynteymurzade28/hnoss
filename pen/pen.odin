@@ -138,7 +138,7 @@ measure :: proc(s: string, width: int, wrap := Wrap.Word) -> (lines, max_width: 
 @(private)
 glyph :: proc(cluster: string, w: int, st: style.Style) -> Glyph {
 	g := Glyph{width = u8(w), space = cluster == " ", style = st}
-	n := copy(g.sym[:], cluster) // longer clusters are cut, like in Cell
+	n := copy(g.sym[:], buffer.fit_symbol(cluster)) // cut like in Cell
 	g.len = u8(n)
 	return g
 }
