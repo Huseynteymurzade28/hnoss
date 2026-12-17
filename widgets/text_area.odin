@@ -273,7 +273,7 @@ area_key :: proc(m: ^Memory, state: ^Input_State, k: input.Key, rows: []Row, pag
 }
 
 // Paste into a text area: CR LF and lone CR become newlines, tabs four
-// spaces, other control characters are dropped.
+// spaces, other control characters (C0, DEL, C1) are dropped.
 @(private)
 multi_line :: proc(s: string) -> string {
 	sb := strings.builder_make(context.temp_allocator)
@@ -285,6 +285,8 @@ multi_line :: proc(s: string) -> string {
 		case b == '\n': strings.write_byte(&sb, '\n')
 		case b == '\t': strings.write_string(&sb, "    ")
 		case b < 0x20 || b == 0x7f:
+		case b == 0xc2 && i + 1 < len(s) && s[i + 1] >= 0x80 && s[i + 1] < 0xa0:
+			i += 1 // C1 control, U+0080 to U+009F
 		case: strings.write_byte(&sb, b)
 		}
 	}

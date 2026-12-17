@@ -42,6 +42,14 @@ diff_single_cell_moves_cursor_once :: proc(t: ^testing.T) {
 }
 
 @(test)
+diff_drops_del_and_c1_controls :: proc(t: ^testing.T) {
+	prev, next := make_pair(10, 1)
+	defer destroy_pair(&prev, &next)
+	buffer.set_string(&next, 0, 0, "a\u009b2J\x7fb\u009d0;x")
+	testing.expect_value(t, diff_string(&prev, &next), "\x1b[1;1Ha2Jb0;x")
+}
+
+@(test)
 diff_contiguous_run_has_no_extra_moves :: proc(t: ^testing.T) {
 	prev, next := make_pair(10, 3)
 	defer destroy_pair(&prev, &next)

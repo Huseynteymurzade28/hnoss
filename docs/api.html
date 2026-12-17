@@ -3841,6 +3841,13 @@ practical subset of UAX #29 (<a href="https://unicode.org/reports/tr29/">https:/
 <p><code>width</code> is the cluster's display width. VS16 (U+FE0F, emoji
 presentation) widens a narrow emoji such as ❤ to 2.</p>
 </div>
+<div class="sym" id="text.is_control">
+<h4><a href="#text.is_control">text.is_control</a><span>proc</span></h4>
+<pre><code>is_control :: <span class="k">proc</span> <span class="s">&quot;contextless&quot;</span> (r: rune) -&gt; bool</code></pre>
+<p>C0, DEL and C1 (U+0080 to U+009F). Each is a cluster of its own with
+width 0, never joined to the glyph before it: drawing code skips it, so
+a C1 such as U+009B (CSI) never reaches the terminal.</p>
+</div>
 <div class="sym" id="text.width">
 <h4><a href="#text.width">text.width</a><span>proc</span></h4>
 <pre><code>width :: <span class="k">proc</span> <span class="s">&quot;contextless&quot;</span> (s: string) -&gt; int</code></pre>

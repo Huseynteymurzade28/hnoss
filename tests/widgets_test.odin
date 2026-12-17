@@ -565,6 +565,24 @@ widget_input_words_paste_submit :: proc(t: ^testing.T) {
 	testing.expect_value(t, widgets.input_text(&st), "one A B Ctwo  three")
 	testing.expect(t, st.submitted)
 	expect_rows(t, screen_rows(&hs.buf), "one A B Ctwo  three")
+
+	widgets.input_set(&st, "")
+	ui = frame(hs, input.Paste{"x\u009b2J\u0085y\x7fé"})
+	widgets.input(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_text(&st), "x2Jyé")
+}
+
+@(test)
+widget_text_area_paste_drops_c1 :: proc(t: ^testing.T) {
+	hs := harness(20, 1)
+	st: widgets.Input_State
+	defer widgets.input_destroy(&st)
+	ui := frame(hs)
+	widgets.focus(ui, &st)
+	// C1 and DEL go; NBSP (C2 A0) and a lone C2 byte stay.
+	ui = frame(hs, input.Paste{"x\u009b2J\u0085y\x7fé\u00a0\xc2"})
+	widgets.text_area(ui, ui.area, &st)
+	testing.expect_value(t, widgets.input_text(&st), "x2Jyé\u00a0\xc2")
 }
 
 @(test)
