@@ -3111,6 +3111,48 @@ fuzzy_score_ranks_and_positions :: proc(t: ^testing.T) {
 }
 
 @(test)
+widget_palette_small_frame :: proc(t: ^testing.T) {
+	commands := []string{"Open File", "Save File", "Quit"}
+	pal: widgets.Palette_State
+	defer widgets.palette_destroy(&pal)
+	app: int
+
+	// 6 rows: drawn top to bottom with the matches that fit, and Esc
+	// closes it (#107).
+	{
+		hs := harness(20, 6)
+		ui := frame(hs)
+		widgets.focus(ui, &app)
+		widgets.palette_open(ui, &pal)
+		ui = frame(hs)
+		widgets.palette(ui, commands, &pal)
+		expect_screen(t, &hs.buf, `
+		  ╭ Commands ────╮  
+		  │Type a command│  
+		  │──────────3/3─│  
+		  │ Open File    │  
+		  │ Save File    │  
+		  ╰──────────────╯  `)
+		ui = frame(hs, key(.Esc))
+		widgets.palette(ui, commands, &pal)
+		testing.expect(t, !pal.open)
+		testing.expect_value(t, len(widgets.unhandled(ui)), 0)
+		testing.expect_value(t, hs.mem.focus, rawptr(&app))
+	}
+	// 4 rows: no room for any match, so it closes and gives the focus back.
+	{
+		hs := harness(20, 4)
+		ui := frame(hs)
+		widgets.focus(ui, &app)
+		widgets.palette_open(ui, &pal)
+		ui = frame(hs, ch('q'))
+		_, ok := widgets.palette(ui, commands, &pal)
+		testing.expect(t, !ok && !pal.open)
+		testing.expect_value(t, hs.mem.focus, rawptr(&app))
+	}
+}
+
+@(test)
 widget_palette :: proc(t: ^testing.T) {
 	hs := harness(30, 10)
 	commands := []string{"Open File", "Save File", "Toggle Sidebar", "Go to Line", "Quit"}

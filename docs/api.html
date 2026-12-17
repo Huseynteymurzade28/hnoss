@@ -1800,8 +1800,9 @@ you go (in their order when the query is empty), with the matched
 characters in theme.match. ↑ ↓ (Ctrl+P Ctrl+N), PgUp PgDn move, Enter or
 a click runs the highlighted one and closes it, Esc or a click outside
 closes it; the query has every key of <a href="#hnoss.input"><code>input</code></a>. Open it with palette_open
-and draw it last, after everything it covers. Returns the index (into
-<code>items</code>) of the command run this frame.</p>
+and draw it last, after everything it covers. In a frame under 5 rows or
+10 columns it closes at once. Returns the index (into <code>items</code>) of the
+command run this frame.</p>
 <pre><code>if hnoss.is_char(ev, 'p', {.Ctrl}) { hnoss.palette_open(ui, &amp;pal) }
 ...
 if i, ok := hnoss.palette(ui, commands, &amp;pal); ok { run(i) }

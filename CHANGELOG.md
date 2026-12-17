@@ -27,6 +27,10 @@ out in the submodule (`git -C libs/hnoss checkout v0.3.0`).
   ordering, so the result depended on the rows' starting order. Only a
   cell that starts with a digit (after an optional sign or ".") counts as a
   number now (#106).
+- **`palette` no longer locks up a small frame.** Under 7 rows or 14
+  columns it took the focus but drew nothing, and Esc didn't close it. It
+  now drops its margins to fit (5 rows and 10 columns are enough), and
+  closes, giving the focus back, when even that doesn't fit (#107).
 
 ## v0.3.0 (2026-12-16)
 

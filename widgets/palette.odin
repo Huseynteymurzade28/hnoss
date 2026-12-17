@@ -31,8 +31,9 @@ Palette_Options :: struct {
 // characters in theme.match. ↑ ↓ (Ctrl+P Ctrl+N), PgUp PgDn move, Enter or
 // a click runs the highlighted one and closes it, Esc or a click outside
 // closes it; the query has every key of `input`. Open it with palette_open
-// and draw it last, after everything it covers. Returns the index (into
-// `items`) of the command run this frame.
+// and draw it last, after everything it covers. In a frame under 5 rows or
+// 10 columns it closes at once. Returns the index (into `items`) of the
+// command run this frame.
 //
 //	if hnoss.is_char(ev, 'p', {.Ctrl}) { hnoss.palette_open(ui, &pal) }
 //	...
@@ -82,9 +83,16 @@ palette :: proc(ui: ^Ui, items: []string, state: ^Palette_State, opts := Palette
 	matches := palette_matches(items, input_text(&state.query))
 	n := len(matches)
 
-	width := min(opts.width if opts.width > 0 else 60, ui.area.width - 4)
-	height := min(clamp(n, 1, max_rows) + 4, ui.area.height - 2) // border, query, rule
+	// A margin around the box when there is room for one; a small frame
+	// (an inline area, a short SSH window) gets the box edge to edge.
+	room_w := ui.area.width - 4 if ui.area.width >= 14 else ui.area.width
+	room_h := ui.area.height - 2 if ui.area.height >= 7 else ui.area.height
+	width := min(opts.width if opts.width > 0 else 60, room_w)
+	height := min(clamp(n, 1, max_rows) + 4, room_h) // border, query, rule
 	if width < 10 || height < 5 {
+		// No room even for one row: close, or it would hold the focus and
+		// every key unseen, with no Esc to get out.
+		palette_close(ui, state)
 		return -1, false
 	}
 	area := Rect{ui.area.x + (ui.area.width - width) / 2, ui.area.y + max(ui.area.height / 6, 1), width, height}
