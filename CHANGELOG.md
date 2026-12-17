@@ -31,6 +31,11 @@ out in the submodule (`git -C libs/hnoss checkout v0.3.0`).
   columns it took the focus but drew nothing, and Esc didn't close it. It
   now drops its margins to fit (5 rows and 10 columns are enough), and
   closes, giving the focus back, when even that doesn't fit (#107).
+- **Held keys repeat through the keymap.** With `Key_Release_Events` a
+  repeat (`kind = .Repeat`) matched no binding, so a key bound through
+  `actions` fired once while held, and a repeat in the middle of a chord
+  dropped it. `normalize_key` now clears `kind`, and `keymap_feed` ignores
+  releases (#108).
 
 ## v0.3.0 (2026-12-16)
 
