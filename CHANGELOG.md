@@ -3,6 +3,16 @@
 All notable changes to hnoss. Versions are git tags; pin one by checking it
 out in the submodule (`git -C libs/hnoss checkout v0.3.0`).
 
+## Unreleased
+
+### Fixes
+
+- **C1 controls and DEL no longer reach the terminal.** U+0080 to U+009F
+  and DEL after a glyph were joined to it as combining marks, so text such
+  as a file name with U+009B (CSI) could clear the screen. They are now
+  clusters of their own with width 0, which drawing skips, and pastes into
+  `input` and `text_area` drop them (#103).
+
 ## v0.3.0 (2026-12-16)
 
 The biggest release yet: macOS and FreeBSD, images, inline mode, menus,

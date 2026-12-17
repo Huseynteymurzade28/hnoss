@@ -40,7 +40,7 @@ next_grapheme :: proc "contextless" (s: string) -> (cluster: string, width: int,
 	switch {
 	case r0 == '\r' && i < len(s) && s[i] == '\n':
 		return s[:i + 1], 0, s[i + 1:]
-	case r0 < 0x20 || r0 == 0x7f:
+	case is_control(r0):
 		return s[:i], 0, s[i:]
 	case is_regional_indicator(r0):
 		if r1, n1 := utf8.decode_rune_in_string(s[i:]); is_regional_indicator(r1) {
@@ -54,7 +54,7 @@ next_grapheme :: proc "contextless" (s: string) -> (cluster: string, width: int,
 		r, rn := utf8.decode_rune_in_string(s[i:])
 		// Only emoji join after a ZWJ (GB11); in Persian, Hindi etc. it just
 		// shapes the letters around it.
-		joins := (prev == ZWJ && in_ranges(r, PICTOGRAPHIC[:]) && in_ranges(r0, PICTOGRAPHIC[:])) || is_emoji_modifier(r) || (r >= 0x20 && rune_width(r) == 0)
+		joins := (prev == ZWJ && in_ranges(r, PICTOGRAPHIC[:]) && in_ranges(r0, PICTOGRAPHIC[:])) || is_emoji_modifier(r) || (!is_control(r) && rune_width(r) == 0)
 		if !joins {
 			break
 		}
@@ -65,6 +65,13 @@ next_grapheme :: proc "contextless" (s: string) -> (cluster: string, width: int,
 		prev = r
 	}
 	return s[:i], width, s[i:]
+}
+
+// C0, DEL and C1 (U+0080 to U+009F). Each is a cluster of its own with
+// width 0, never joined to the glyph before it: drawing code skips it, so
+// a C1 such as U+009B (CSI) never reaches the terminal.
+is_control :: proc "contextless" (r: rune) -> bool {
+	return r < 0x20 || (r >= 0x7f && r < 0xa0)
 }
 
 // Display width of a string in cells.

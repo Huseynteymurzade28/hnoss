@@ -47,6 +47,14 @@ text_graphemes :: proc(t: ^testing.T) {
 	expect_cluster(t, "👩\u200dx", "👩\u200d", 2)           // ZWJ only joins emoji
 	expect_cluster(t, "ه\u200dم", "ه\u200d", 1)
 	expect_cluster(t, "❤\ufe0f\u200d🔥x", "❤\ufe0f\u200d🔥", 2)
+	// DEL and C1 controls never join the glyph before them (#103).
+	expect_cluster(t, "a\u009b2J", "a", 1)
+	expect_cluster(t, "a\x7f", "a", 1)
+	expect_cluster(t, "a\u0085b", "a", 1)
+	expect_cluster(t, "\u009b2J", "\u009b", 0)
+	expect_cluster(t, "\u009d\u0301", "\u009d", 0)
+	expect_cluster(t, "\u00a0\u0301", "\u00a0\u0301", 1) // NBSP is no control
+	testing.expect_value(t, text.width("a\u009b2J\x7f"), 3)
 }
 
 @(test)

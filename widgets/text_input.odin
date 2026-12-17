@@ -240,14 +240,14 @@ edit_key :: proc(m: ^Memory, state: ^Input_State, k: input.Key, multiline := fal
 }
 
 // Paste into a one-line field: newlines and tabs become spaces, other
-// control characters are dropped.
+// control characters (C0, DEL, C1) are dropped.
 @(private)
 single_line :: proc(s: string) -> string {
 	sb := strings.builder_make(context.temp_allocator)
 	for r in s {
 		switch {
 		case r == '\n' || r == '\t': strings.write_byte(&sb, ' ')
-		case r < 0x20 || r == 0x7f:
+		case text.is_control(r):
 		case: strings.write_rune(&sb, r)
 		}
 	}
