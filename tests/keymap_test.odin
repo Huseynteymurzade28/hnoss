@@ -114,6 +114,29 @@ keymap_broken_chords :: proc(t: ^testing.T) {
 }
 
 @(test)
+keymap_repeats_count_as_presses :: proc(t: ^testing.T) {
+	km := keymap(t)
+	out := make([dynamic]string, context.temp_allocator)
+	now := time.Tick{1}
+	G := input.Key{code = .Char, char = 'G'}
+	g := input.Key{code = .Char, char = 'g'}
+	repeat :: proc(k: input.Key) -> input.Key { k := k; k.kind = .Repeat; return k }
+	release :: proc(k: input.Key) -> input.Key { k := k; k.kind = .Release; return k }
+
+	// Holding a bound key fires it on every repeat (#108).
+	testing.expect(t, input.keymap_feed(&km, G, now, &out))
+	testing.expect(t, input.keymap_feed(&km, repeat(G), now, &out))
+	testing.expect(t, input.keymap_feed(&km, repeat(G), now, &out))
+	testing.expect(t, !input.keymap_feed(&km, release(G), now, &out))
+	// A repeat completes a chord; a release in the middle doesn't break it.
+	testing.expect(t, input.keymap_feed(&km, g, now, &out))
+	testing.expect(t, !input.keymap_feed(&km, release(g), now, &out))
+	testing.expect(t, input.keymap_feed(&km, repeat(g), now, &out))
+	testing.expect_value(t, strings.join(out[:], " ", context.temp_allocator), "bottom bottom bottom top")
+	testing.expect_value(t, km.pending.len, 0)
+}
+
+@(test)
 keymap_chord_timeout :: proc(t: ^testing.T) {
 	km := keymap(t)
 	testing.expect_value(t, typed(&km, "g g", 2 * time.Second), "go") // the second g waits again

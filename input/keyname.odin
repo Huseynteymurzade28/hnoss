@@ -82,9 +82,11 @@ parse_key :: proc(s: string) -> (k: Key, ok: bool) {
 
 // The one form of a key that terminals report in several: Ctrl+letter has
 // the lowercase letter, a letter with Shift is the uppercase one without
-// it, Shift+Tab is .Back_Tab.
+// it, Shift+Tab is .Back_Tab. `kind` is cleared to .Press, so a repeat
+// matches what a press does.
 normalize_key :: proc(k: Key) -> Key {
 	k := k
+	k.kind = .Press
 	#partial switch k.code {
 	case .Char:
 		switch {

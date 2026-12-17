@@ -135,9 +135,12 @@ keymap_keys :: proc(km: ^Keymap, action: string, allocator := context.temp_alloc
 // A key that begins a longer chord waits for the rest. When what follows
 // doesn't fit, the keys so far count on their own if they are bound, and are
 // dropped otherwise; then the new key is looked at afresh. Esc only gives up
-// the chord.
+// the chord. A repeat (.Repeat) counts as a press; a release is ignored.
 keymap_feed :: proc(km: ^Keymap, key: Key, now: time.Tick, actions: ^[dynamic]string) -> bool {
 	keymap_expire(km, now, actions)
+	if key.kind == .Release {
+		return false
+	}
 	for {
 		chord := km.pending
 		chord.keys[chord.len] = normalize_key(key) // a pending chord always has room

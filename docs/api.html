@@ -3130,7 +3130,7 @@ to <code>actions</code>. False if the key is not part of any binding.</p>
 <p>A key that begins a longer chord waits for the rest. When what follows
 doesn't fit, the keys so far count on their own if they are bound, and are
 dropped otherwise; then the new key is looked at afresh. Esc only gives up
-the chord.</p>
+the chord. A repeat (.Repeat) counts as a press; a release is ignored.</p>
 </div>
 <div class="sym" id="input.keymap_expire">
 <h4><a href="#input.keymap_expire">input.keymap_expire</a><span>proc</span></h4>
@@ -3174,7 +3174,8 @@ reports for it (see normalize_key).</p>
 <pre><code>normalize_key :: <span class="k">proc</span>(k: <a href="#hnoss.Key">Key</a>) -&gt; <a href="#hnoss.Key">Key</a></code></pre>
 <p>The one form of a key that terminals report in several: Ctrl+letter has
 the lowercase letter, a letter with Shift is the uppercase one without
-it, Shift+Tab is .Back_Tab.</p>
+it, Shift+Tab is .Back_Tab. <code>kind</code> is cleared to .Press, so a repeat
+matches what a press does.</p>
 </div>
 <div class="sym" id="hnoss.key_name">
 <h4><a href="#hnoss.key_name">hnoss.key_name</a><span>proc</span></h4>
