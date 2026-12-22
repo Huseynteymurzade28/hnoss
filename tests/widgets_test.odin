@@ -1,6 +1,7 @@
 package tests
 
 import "base:runtime"
+import "core:fmt"
 import "core:math"
 import "core:os"
 import "core:slice"
@@ -4421,4 +4422,97 @@ widget_autocomplete_source_completes_paths :: proc(t: ^testing.T) {
 	widgets.end(ui)
 	testing.expect_value(t, widgets.input_text(&ac.input), "src/ui.odin")
 	testing.expect(t, !ac.input.submitted) // Enter took the suggestion
+}
+
+@(private = "file")
+Rows_Asked :: struct {
+	calls: int,
+	most:  int, // the highest row asked for
+}
+
+@(test)
+widget_list_virtual_draws_like_list :: proc(t: ^testing.T) {
+	items := []string{"Bakı", "Gəncə", "Şəki", "Lənkəran", "Quba", "Şuşa"}
+	hints := []string{"1", "", "3", "", "5", ""}
+	opts := widgets.List_Options{scrollbar = true}
+	source :: proc(data: rawptr, i: int) -> (string, string) {
+		items := []string{"Bakı", "Gəncə", "Şəki", "Lənkəran", "Quba", "Şuşa"}
+		hints := []string{"1", "", "3", "", "5", ""}
+		_ = data
+		return items[i], hints[i]
+	}
+	a, b := harness(16, 4), harness(16, 4)
+	sa, sb: widgets.List_State
+	steps := [][]input.Event{{}, {key(.Down), key(.Down)}, {key(.End)}, {wheel(2, 1, false)}, {click(3, 2)}}
+	for evs, step in steps {
+		ui := frame(a, ..evs)
+		widgets.focus(ui, &sa)
+		ca := widgets.list(ui, ui.area, items, &sa, {scrollbar = true, hints = hints})
+		ui = frame(b, ..evs)
+		widgets.focus(ui, &sb)
+		cb := widgets.list_virtual(ui, ui.area, len(items), source, nil, &sb, opts)
+		testing.expectf(t, ca == cb && sa.selected == sb.selected && sa.offset == sb.offset, "step %d: %v %v %v / %v %v %v", step, ca, sa.selected, sa.offset, cb, sb.selected, sb.offset)
+		expect_rows(t, screen_rows(&b.buf), ..screen_rows(&a.buf))
+	}
+}
+
+@(test)
+widget_list_virtual_asks_only_for_rows_on_screen :: proc(t: ^testing.T) {
+	hs := harness(20, 5)
+	asked: Rows_Asked
+	source :: proc(data: rawptr, i: int) -> (string, string) {
+		a := (^Rows_Asked)(data)
+		a.calls += 1
+		a.most = max(a.most, i)
+		return fmt.tprintf("row %d", i), ""
+	}
+	st: widgets.List_State
+	ui := frame(hs, key(.End))
+	widgets.focus(ui, &st)
+	testing.expect(t, widgets.list_virtual(ui, ui.area, 1_000_000, source, &asked, &st))
+	testing.expect_value(t, st.selected, 999_999)
+	testing.expect_value(t, st.offset, 999_995)
+	testing.expect_value(t, asked.calls, 5)
+	testing.expect_value(t, asked.most, 999_999)
+	expect_rows(t, screen_rows(&hs.buf), "  row 999995", "  row 999996", "  row 999997", "  row 999998", "› row 999999")
+
+	// A click selects the row under it; Enter activates.
+	ui = frame(hs, click(4, 1), key(.Enter))
+	widgets.list_virtual(ui, ui.area, 1_000_000, source, &asked, &st)
+	testing.expect_value(t, st.selected, 999_996)
+	testing.expect(t, st.activated)
+
+	// The count shrinking keeps the selection in range.
+	ui = frame(hs)
+	widgets.list_virtual(ui, ui.area, 3, source, &asked, &st)
+	testing.expect_value(t, st.selected, 2)
+	testing.expect_value(t, st.offset, 0)
+	ui = frame(hs)
+	widgets.list_virtual(ui, ui.area, 0, source, &asked, &st)
+	expect_rows(t, screen_rows(&hs.buf), "", "", "", "", "")
+}
+
+@(test)
+widget_table_virtual_draws_like_table :: proc(t: ^testing.T) {
+	rows := [][]string{{"1", "Bakı", "2.3"}, {"2", "Gəncə", "0.3"}, {"3", "Şəki", "0.06"}, {"4", "Quba", "0.04"}}
+	source :: proc(data: rawptr, row: int) -> []string {
+		return (^[][]string)(data)[row]
+	}
+	cols := []widgets.Column{{title = "#", width = 2}, {title = "City", width = layout.fill()}, {title = "M", width = 5, align = .Right}}
+	opts := widgets.Table_Options{scrollbar = true, sortable = true}
+	a, b := harness(20, 4), harness(20, 4)
+	sa, sb: widgets.Table_State
+	steps := [][]input.Event{{}, {key(.Down)}, {key(.End)}, {ch('>')}, {click(5, 0)}}
+	for evs, step in steps {
+		ui := frame(a, ..evs)
+		widgets.focus(ui, &sa)
+		widgets.table(ui, ui.area, cols, rows, &sa, opts)
+		ui = frame(b, ..evs)
+		widgets.focus(ui, &sb)
+		widgets.table_virtual(ui, ui.area, cols, len(rows), source, &rows, &sb, opts)
+		testing.expectf(t, sa.selected == sb.selected && sa.offset == sb.offset && sa.sort == sb.sort && sa.sorted == sb.sorted, "step %d", step)
+		expect_rows(t, screen_rows(&b.buf), ..screen_rows(&a.buf))
+	}
+	testing.expect_value(t, sb.sort, 1) // the header click sorted by City: the app's to do
+	testing.expect(t, sb.sorted)
 }

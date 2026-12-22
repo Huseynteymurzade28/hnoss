@@ -39,7 +39,9 @@ case "${1:-all}" in
 	test)     test_ ;;
 	examples) examples ;;
 	run)      "$ODIN" run "examples/${2:?example name}" "${FLAGS[@]}" -debug -o:speed -out:"bin/${2//\//_}" ;;
-	bench)    "$ODIN" run bench/render "${FLAGS[@]}" -o:speed -out:bin/bench_render ;;
+	bench)
+		"$ODIN" run bench/render "${FLAGS[@]}" -o:speed -out:bin/bench_render
+		"$ODIN" run bench/rows "${FLAGS[@]}" -o:speed -out:bin/bench_rows ;;
 	docs)     "$ODIN" run tools/apidoc "${FLAGS[@]}" -out:bin/apidoc ;;
 	all)      check; test_; examples ;;
 	*)        echo "unknown command: $1" >&2; exit 1 ;;

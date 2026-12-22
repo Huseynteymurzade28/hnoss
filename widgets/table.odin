@@ -53,6 +53,36 @@ TABLE_SCROLL_STEP :: 4
 //	if st.sorted { hnoss.table_sort(rows, &st) }
 //	hnoss.table(ui, inner, cols, rows, &st, {sortable = true})
 table :: proc(ui: ^Ui, area: Rect, columns: []Column, rows: [][]string, state: ^Table_State, opts := Table_Options{}) -> (changed: bool) {
+	rs := rows
+	get :: proc(data: rawptr, row: int) -> []string { return (^[][]string)(data)[row] }
+	return table_impl(ui, area, columns, len(rs), get, &rs, state, opts)
+}
+
+// Gives the cells of row `row` (0 ≤ row < count) of a table_virtual. Only
+// the rows on screen are asked for, each once a frame; the slice and its
+// strings need only last until the call returns (the temp allocator will do).
+Table_Source :: #type proc(data: rawptr, row: int) -> []string
+
+// A table over `count` rows that are never all in memory: `source` is
+// asked for the cells of the rows on screen only, so a frame costs the
+// same for a million rows as for a hundred. Everything else works as in
+// `table`, the selection and the scroll being row numbers. With
+// `opts.sortable` the header keeps the sort in the state and sets
+// `state.sorted` as usual, but sorting is the app's: reorder what `source`
+// returns (an index permutation will do) and clear `state.sorted`.
+//
+//	cells :: proc(data: rawptr, row: int) -> []string {
+//		out := make([]string, 2, context.temp_allocator)
+//		out[0], out[1] = fmt.tprint(row + 1), names[row % len(names)]
+//		return out
+//	}
+//	hnoss.table_virtual(ui, inner, cols, 1_000_000, cells, nil, &st)
+table_virtual :: proc(ui: ^Ui, area: Rect, columns: []Column, count: int, source: Table_Source, data: rawptr, state: ^Table_State, opts := Table_Options{}) -> (changed: bool) {
+	return table_impl(ui, area, columns, max(count, 0), source, data, state, opts)
+}
+
+@(private)
+table_impl :: proc(ui: ^Ui, area: Rect, columns: []Column, count: int, source: Table_Source, data: rawptr, state: ^Table_State, opts: Table_Options) -> (changed: bool) {
 	state.activated = false
 	n := len(columns)
 	if area.width <= 0 || area.height <= 0 || n == 0 {
@@ -72,11 +102,11 @@ table :: proc(ui: ^Ui, area: Rect, columns: []Column, rows: [][]string, state: ^
 		need += least[i]
 	}
 	body := area
-	bar_needed := opts.scrollbar && len(rows) > area.height - 1
+	bar_needed := opts.scrollbar && count > area.height - 1
 	width := area.width - (1 if bar_needed else 0)
 	wide := need > width
 	hbar_needed := opts.hscrollbar && wide && area.height >= 3
-	if hbar_needed && opts.scrollbar && !bar_needed && len(rows) > area.height - 2 {
+	if hbar_needed && opts.scrollbar && !bar_needed && count > area.height - 2 {
 		bar_needed = true
 		width -= 1
 	}
@@ -180,7 +210,7 @@ table :: proc(ui: ^Ui, area: Rect, columns: []Column, rows: [][]string, state: ^
 
 	old := state.selected
 	if !opts.no_selection {
-		select_rows(ui, &state.list, body, 1, len(rows))
+		select_rows(ui, &state.list, body, 1, count)
 	}
 
 	// Draws column `c`'s cell on row `y` (the header when `rows` is nil),
@@ -214,7 +244,8 @@ table :: proc(ui: ^Ui, area: Rect, columns: []Column, rows: [][]string, state: ^
 
 	row_style := ui.theme.selected if focused(ui, state) else ui.theme.selected_unfocused
 	hot := hover_row(ui, state, body, state.offset) if !opts.no_selection else -1
-	for r in state.offset ..< min(state.offset + body.height, len(rows)) {
+	for r in state.offset ..< min(state.offset + body.height, count) {
+		cells := source(data, r)
 		y := body.y + r - state.offset
 		base := ui.theme.text
 		buffer.set_clip(ui.buf, clip)
@@ -224,17 +255,17 @@ table :: proc(ui: ^Ui, area: Rect, columns: []Column, rows: [][]string, state: ^
 			buffer.fill(ui.buf, {body.x, y, body.width, 1}, ui.theme.hover)
 			base = style.patch(base, ui.theme.hover)
 		}
-		for c in 0 ..< min(n, len(rows[r])) {
+		for c in 0 ..< min(n, len(cells)) {
 			buffer.set_clip(ui.buf, layout.rect_intersection(frozen_area if c < frozen else scrolled_area, clip))
 			p := pen.begin(ui.buf, cell_rect(pos, widths, c, frozen, state.scroll_x, body, y), .Ellipsis, columns[c].align, base = base)
-			pen.write(&p, rows[r][c])
+			pen.write(&p, cells[c])
 			pen.finish(&p)
 		}
 	}
 	buffer.set_clip(ui.buf, clip)
 
 	if bar.width > 0 {
-		scrollbar(ui, {bar.x, body.y, 1, body.height}, len(rows), body.height, &state.offset)
+		scrollbar(ui, {bar.x, body.y, 1, body.height}, count, body.height, &state.offset)
 	}
 	if hbar.width > 0 {
 		// The scrolled part: what scrolls and the room it has.

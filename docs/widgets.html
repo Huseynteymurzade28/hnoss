@@ -36,6 +36,7 @@
 	<h4>Selection</h4>
 	<a href="#list">list</a>
 	<a href="#table">table</a>
+	<a href="#virtual">list_virtual · table_virtual</a>
 	<a href="#tree">tree</a>
 	<a href="#file_picker">file_picker</a>
 	<a href="#tabs">tabs</a>
@@ -248,6 +249,24 @@ hnoss.table(ui, inner, cols, rows, &amp;state, {scrollbar = <span class="k">true
 <tr><td><code>title</code> · <code>width</code> · <code>align</code></td><td>markup · a split size · of the title and cells</td></tr>
 <tr><td><code>min_width</code></td><td>for a <code>percent()</code> / <code>fill()</code> column: the least it gets before the table scrolls sideways</td></tr>
 </table>
+</div>
+
+<h2 id="virtual">list_virtual · table_virtual</h2>
+<div class="widget">
+<div class="sig">list_virtual :: proc(ui: ^Ui, area: Rect, count: int, source: List_Source, data: rawptr, state: ^List_State, opts := List_Options{}) -&gt; (changed: bool)
+table_virtual :: proc(ui: ^Ui, area: Rect, columns: []Column, count: int, source: Table_Source, data: rawptr, state: ^Table_State, opts := Table_Options{}) -&gt; (changed: bool)</div>
+<p>A <a href="#list">list</a> and a <a href="#table">table</a> over <code>count</code> rows that never have to be in memory at once: instead of a slice they take a procedure that is asked for the rows on screen only, each once a frame, so a frame costs the same for a million rows as for a hundred (<code>bench/rows</code>: about 0.07 ms for a 200 × 60 frame, against 80 ms for building a million strings each frame to give a plain list). Return strings that last the frame, such as the temp allocator's; <code>data</code> is passed through.</p>
+<pre><code>List_Source  :: <span class="k">proc</span>(data: rawptr, index: int) -&gt; (item: string, hint: string)
+Table_Source :: <span class="k">proc</span>(data: rawptr, row: int) -&gt; []string</code></pre>
+<p>Keys, mouse, the scrollbar, the marker and markup work as in the slice versions, and <code>state.selected</code> and <code>state.offset</code> are row numbers; a smaller <code>count</code> next frame pulls them back in range. A list's hints come from <code>source</code> (<code>opts.hints</code> is not used), and <code>opts.filter</code> is not used either, as a filter would read every row each frame: filter your data and pass the count of what's left. A sortable table sets <code>state.sort</code>, <code>state.descending</code> and <code>state.sorted</code> as usual, but the sorting is yours: reorder what <code>source</code> returns, an index permutation being enough, and clear <code>state.sorted</code>. <code>table</code> is itself a <code>table_virtual</code> over its slice.</p>
+<pre><code>line :: <span class="k">proc</span>(_: rawptr, i: int) -&gt; (string, string) {
+    <span class="k">return</span> fmt.tprintf(<span class="s">"line %d"</span>, i + 1), <span class="s">""</span>
+}
+hnoss.list_virtual(ui, inner, 1_000_000, line, <span class="k">nil</span>, &amp;state, {scrollbar = <span class="k">true</span>})
+
+<span class="k">if</span> st.sorted { sort_order(&amp;data, &amp;st) }   <span class="c">// sorts data.order, clears st.sorted</span>
+hnoss.table_virtual(ui, inner, cols, len(data.order), cells, &amp;data, &amp;st, {sortable = <span class="k">true</span>})</code></pre>
+<p>Example: <code>./build.sh run w_virtual</code>, a million rows in each, the table sortable by every column.</p>
 </div>
 
 <h2 id="tree">tree</h2>

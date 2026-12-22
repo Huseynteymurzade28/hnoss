@@ -64,11 +64,15 @@ log_clear :: widgets.log_clear
 log_destroy :: widgets.log_destroy
 
 list :: widgets.list
+list_virtual :: widgets.list_virtual
+List_Source :: widgets.List_Source
 List_State :: widgets.List_State
 List_Options :: widgets.List_Options
 list_query :: widgets.list_query
 list_set_query :: widgets.list_set_query
 table :: widgets.table
+table_virtual :: widgets.table_virtual
+Table_Source :: widgets.Table_Source
 Table_State :: widgets.Table_State
 Table_Options :: widgets.Table_Options
 table_sort :: widgets.table_sort

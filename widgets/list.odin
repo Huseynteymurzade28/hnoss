@@ -100,6 +100,57 @@ list :: proc(ui: ^Ui, area: Rect, items: []string, state: ^List_State, opts := L
 	return state.selected != old
 }
 
+// Gives item `index` (0 ≤ index < count) of a list_virtual, and its hint
+// ("" for none; see List_Options.hints). Only the rows on screen are asked
+// for, each once a frame; the strings need only last until the frame ends
+// (the temp allocator will do).
+List_Source :: #type proc(data: rawptr, index: int) -> (item: string, hint: string)
+
+// A list over `count` items that are never all in memory: `source` is
+// asked for the items on screen only, so a frame costs the same for a
+// million items as for a hundred. Keys, mouse, the marker, markup and the
+// scrollbar work as in `list`, and `state.selected` is an item number.
+// `opts.filter` and `opts.hints` are not used: a filter would have to read
+// every item each frame (filter your data and pass the count of what's
+// left), and hints come from `source`.
+//
+//	line :: proc(data: rawptr, i: int) -> (string, string) {
+//		return fmt.tprintf("line %d", i + 1), ""
+//	}
+//	hnoss.list_virtual(ui, inner, 1_000_000, line, nil, &state, {scrollbar = true})
+list_virtual :: proc(ui: ^Ui, area: Rect, count: int, source: List_Source, data: rawptr, state: ^List_State, opts := List_Options{}) -> (changed: bool) {
+	state.activated = false
+	if area.width <= 0 || area.height <= 0 {
+		return false
+	}
+	n := max(count, 0)
+	old := state.selected
+	body := area
+	bar: Rect
+	if opts.scrollbar && n > body.height {
+		bar = layout.cut_right(&body, 1)
+	}
+	select_rows(ui, state, body, 0, n)
+
+	// Only the rows on screen, drawn as a list of their own from row 0.
+	shown := clamp(n - state.offset, 0, body.height)
+	items := make([]string, shown, context.temp_allocator)
+	hints := make([]string, shown, context.temp_allocator)
+	for i in 0 ..< shown {
+		items[i], hints[i] = source(data, state.offset + i)
+	}
+	row_style := ui.theme.selected if focused(ui, state) else ui.theme.selected_unfocused
+	marker := opts.marker.? or_else "› "
+	hot := hover_row(ui, state, body, state.offset)
+	if hot >= 0 { hot -= state.offset }
+	draw_rows(ui, body, items, state.selected - state.offset, 0, row_style, marker, opts.markup, hot = hot, hints = hints)
+
+	if bar.width > 0 {
+		scrollbar(ui, bar, n, body.height, &state.offset)
+	}
+	return state.selected != old
+}
+
 // The filter typed into a list with `filter` set ("" when none).
 list_query :: proc(state: ^List_State) -> string {
 	return string(state.query_buf[:clamp(state.query_len, 0, len(state.query_buf))])
