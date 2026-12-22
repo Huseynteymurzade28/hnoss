@@ -41,6 +41,7 @@
 	<a href="#widgets/canvas">canvas</a>
 	<a href="#widgets/checkbox">checkbox</a>
 	<a href="#widgets/code_view">code_view</a>
+	<a href="#widgets/diff_view">diff_view</a>
 	<a href="#widgets/edit">edit</a>
 	<a href="#widgets/file_picker">file_picker</a>
 	<a href="#widgets/form">form</a>
@@ -976,6 +977,106 @@ or to set Code_State.line.</p>
 	quotes = <span class="s">&quot;\&quot;'&quot;</span>,
 	escape = <span class="s">'\\'</span>,
 }</code></pre>
+</div>
+</section>
+<section class="file">
+<h3 id="widgets/diff_view">diff_view<a class="src" href="https://github.com/Huseynteymurzade28/hnoss/blob/main/widgets/diff_view.odin">widgets/diff_view.odin</a></h3>
+<div class="sym" id="hnoss.Diff_Kind">
+<h4><a href="#hnoss.Diff_Kind">hnoss.Diff_Kind</a><span>type</span></h4>
+<pre><code>Diff_Kind :: <span class="k">enum</span> u8 {
+	Same,    <span class="c">// in both texts</span>
+	Added,   <span class="c">// only in the new one</span>
+	Removed, <span class="c">// only in the old one</span>
+	Hunk,    <span class="c">// a &quot;@@ -1,4 +1,5 @@&quot; line of a parsed diff: where a hunk starts</span>
+	Header,  <span class="c">// another line of a parsed diff outside the hunks: &quot;diff --git&quot;, &quot;+++ b/x&quot;</span>
+}</code></pre>
+</div>
+<div class="sym" id="hnoss.Diff_Line">
+<h4><a href="#hnoss.Diff_Line">hnoss.Diff_Line</a><span>type</span></h4>
+<pre><code>Diff_Line :: <span class="k">struct</span> {
+	kind: <a href="#hnoss.Diff_Kind">Diff_Kind</a>,
+	old:  int, <span class="c">// its number in the old text (from 1), 0 when it has none</span>
+	new:  int, <span class="c">// ...and in the new one</span>
+	text: string,
+}</code></pre>
+<p>One line of a diff. <code>text</code> is a slice of the texts it came from, without
+the newline (or, from diff_parse, the + - or space in front).</p>
+</div>
+<div class="sym" id="hnoss.Diff_State">
+<h4><a href="#hnoss.Diff_State">hnoss.Diff_State</a><span>type</span></h4>
+<pre><code>Diff_State :: <span class="k">struct</span> {
+	offset:   int, <span class="c">// first row shown</span>
+	scroll_x: int, <span class="c">// cells scrolled to the right</span>
+	change:   int, <span class="c">// 1 + the row of the change n / N went to last; 0: none yet</span>
+}</code></pre>
+</div>
+<div class="sym" id="hnoss.Diff_Options">
+<h4><a href="#hnoss.Diff_Options">hnoss.Diff_Options</a><span>type</span></h4>
+<pre><code>Diff_Options :: <span class="k">struct</span> {
+	side_by_side:    bool, <span class="c">// the old text on the left, the new on the right</span>
+	<span class="c">// Unchanged lines kept around each change: longer runs fold into one</span>
+	<span class="c">// &quot;⋯ 12 unchanged lines&quot; row. nil shows every line.</span>
+	context_lines:   Maybe(int),
+	language:        ^<a href="#hnoss.Language">Language</a>, <span class="c">// highlights the text as code_view would, line by line</span>
+	no_line_numbers: bool,
+	no_words:        bool, <span class="c">// don't mark the words that changed inside a changed line</span>
+	tab_width:       int,  <span class="c">// default 4</span>
+	scrollbar:       bool, <span class="c">// when the rows don't fit</span>
+}</code></pre>
+</div>
+<div class="sym" id="hnoss.DIFF_SCROLL_STEP">
+<h4><a href="#hnoss.DIFF_SCROLL_STEP">hnoss.DIFF_SCROLL_STEP</a><span>const</span></h4>
+<pre><code>DIFF_SCROLL_STEP :: 4</code></pre>
+<p>How far ← → scroll a diff_view.</p>
+</div>
+<div class="sym" id="hnoss.diff_view">
+<h4><a href="#hnoss.diff_view">hnoss.diff_view</a><span>proc</span></h4>
+<pre><code>diff_view :: <span class="k">proc</span>(ui: ^<a href="#hnoss.Ui">Ui</a>, area: <a href="#hnoss.Rect">Rect</a>, lines: []<a href="#hnoss.Diff_Line">Diff_Line</a>, state: ^<a href="#hnoss.Diff_State">Diff_State</a>, opts := <a href="#hnoss.Diff_Options">Diff_Options</a>{})</code></pre>
+<p>A diff, unified (one column: - lines then + lines) or side by side (old
+on the left, new on the right, a change's lines facing each other). The
+gutter has the old and new line numbers and a + or -, in theme.diff_add
+and diff_remove; inside a changed line that faces its old version, the
+words that changed are in theme.diff_add_word / diff_remove_word. Long
+lines are cut and the view scrolls sideways.</p>
+<p>The lines come from diff_lines (two texts) or diff_parse (a unified diff,
+such as git's): work them out when the texts change, not every frame.
+While focused: ↑ ↓ (k j), PgUp PgDn, Home End (g G) scroll, ← → (h l)
+scroll sideways, n and N go to the next and previous change. A click
+focuses it; the wheel scrolls, Shift+wheel sideways.</p>
+<pre><code>lines := hnoss.diff_lines(old_text, new_text) // once; delete(lines) when done
+hnoss.diff_view(ui, inner, lines, &amp;st, {context_lines = 3, side_by_side = true})
+</code></pre>
+</div>
+<div class="sym" id="hnoss.diff_stats">
+<h4><a href="#hnoss.diff_stats">hnoss.diff_stats</a><span>proc</span></h4>
+<pre><code>diff_stats :: <span class="k">proc</span>(lines: []<a href="#hnoss.Diff_Line">Diff_Line</a>) -&gt; (added, removed: int)</code></pre>
+<p>The added and removed lines of a diff.</p>
+</div>
+<div class="sym" id="hnoss.diff_lines">
+<h4><a href="#hnoss.diff_lines">hnoss.diff_lines</a><span>proc</span></h4>
+<pre><code>diff_lines :: <span class="k">proc</span>(old, new: string, allocator := <span class="k">context</span>.allocator) -&gt; []<a href="#hnoss.Diff_Line">Diff_Line</a></code></pre>
+<p>The diff of two texts, line by line: the fewest lines removed and added
+that turn <code>old</code> into <code>new</code> (Myers' algorithm, after the lines both start
+and end with). The lines' text points into <code>old</code> and <code>new</code>. A final
+newline doesn't make an empty last line. Two texts with very many
+differences (thousands of changed lines among equal ones) get a quicker,
+maybe longer diff instead: past DIFF_MAX_EDITS, the lines found once in
+each text are matched first and what lies between them diffed on its own
+(as in patience diff).</p>
+</div>
+<div class="sym" id="hnoss.DIFF_MAX_EDITS">
+<h4><a href="#hnoss.DIFF_MAX_EDITS">hnoss.DIFF_MAX_EDITS</a><span>const</span></h4>
+<pre><code>DIFF_MAX_EDITS :: 2000</code></pre>
+<p>How many lines removed and added diff_lines looks for the fewest of
+before it settles for a coarser diff.</p>
+</div>
+<div class="sym" id="hnoss.diff_parse">
+<h4><a href="#hnoss.diff_parse">hnoss.diff_parse</a><span>proc</span></h4>
+<pre><code>diff_parse :: <span class="k">proc</span>(patch: string, allocator := <span class="k">context</span>.allocator) -&gt; []<a href="#hnoss.Diff_Line">Diff_Line</a></code></pre>
+<p>Reads a unified diff (<code>git diff</code>, <code>diff -u</code>): the hunks' lines with their
+numbers from the @@ headers, the @@ lines as Hunk and the lines between
+hunks (diff --git, index, --- and +++) as Header. Lines point into
+<code>patch</code>; &quot;\ No newline at end of file&quot; is skipped.</p>
 </div>
 </section>
 <section class="file">
@@ -2498,6 +2599,8 @@ undo history are dropped.</p>
 	code_comment:       <a href="#hnoss.Style">Style</a>,
 	diff_add:           <a href="#hnoss.Style">Style</a>, <span class="c">// + lines of a diff</span>
 	diff_remove:        <a href="#hnoss.Style">Style</a>, <span class="c">// - lines</span>
+	diff_add_word:      <a href="#hnoss.Style">Style</a>, <span class="c">// diff_view: the words that changed on a + line</span>
+	diff_remove_word:   <a href="#hnoss.Style">Style</a>, <span class="c">// ...and on a - line</span>
 }</code></pre>
 <p>Every color a widget uses comes from here, so restyling an app is
 swapping one value: <code>ui.theme = my_theme</code>.</p>
