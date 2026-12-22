@@ -171,6 +171,11 @@ date_diff :: widgets.date_diff
 date_weekday :: widgets.date_weekday
 date_valid :: widgets.date_valid
 local_today :: widgets.local_today
+autocomplete :: widgets.autocomplete
+autocomplete_destroy :: widgets.autocomplete_destroy
+Autocomplete_State :: widgets.Autocomplete_State
+Autocomplete_Options :: widgets.Autocomplete_Options
+Autocomplete_Source :: widgets.Autocomplete_Source
 palette :: widgets.palette
 palette_open :: widgets.palette_open
 palette_destroy :: widgets.palette_destroy

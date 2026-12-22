@@ -62,6 +62,8 @@ List_Overlay :: struct {
 	selected: int,
 	offset:   int,
 	markup:   bool,
+	shown:    []int,  // when set, row i is items[shown[i]] (an autocomplete's matches)
+	query:    string, // ...and the characters matching it are drawn in theme.match
 }
 
 // State kept across frames, owned by the Terminal.
@@ -201,10 +203,11 @@ draw_overlay :: proc(ui: ^Ui, overlay: Overlay) {
 draw_list_overlay :: proc(ui: ^Ui, o: List_Overlay) {
 	blank(ui.buf, o.area)
 	rows := box(ui, o.area, "", {focused = true, fill = ui.theme.modal})
-	if len(o.items) > rows.height {
-		draw_scroll_track(ui, layout.cut_right(&rows, 1), len(o.items), rows.height, o.offset, true)
+	n := len(o.shown) if o.shown != nil else len(o.items)
+	if n > rows.height {
+		draw_scroll_track(ui, layout.cut_right(&rows, 1), n, rows.height, o.offset, true)
 	}
-	draw_rows(ui, rows, o.items, o.selected, o.offset, ui.theme.selected, "› ", o.markup)
+	draw_rows(ui, rows, o.items, o.selected, o.offset, ui.theme.selected, "› ", o.markup, o.shown, o.query)
 }
 
 // Follows the mouse through this frame's events; losing the terminal's

@@ -52,6 +52,7 @@
 	<a href="#canvas">canvas</a>
 	<h4>Editing</h4>
 	<a href="#input">input</a>
+	<a href="#autocomplete">autocomplete</a>
 	<a href="#text_area">text_area</a>
 	<a href="#checkbox">checkbox · toggle · radio</a>
 	<a href="#button">button</a>
@@ -476,6 +477,36 @@ hnoss.canvas_draw(ui, &amp;c)</code></pre>
     filter(hnoss.input_text(&amp;search))
 }</code></pre>
 <p>Options: <code>placeholder</code>, <code>mask</code> (e.g. <code>"•"</code> for passwords). Helpers: <code>input_text</code>, <code>input_set</code> (drops the selection and the undo history), <code>input_destroy</code>, <code>input_selection</code>, <code>input_select_all</code>, <code>input_undo</code>, <code>input_redo</code>, <code>input_clear_history</code>.</p>
+</div>
+
+<h2 id="autocomplete">autocomplete</h2>
+<div class="widget">
+<div class="sig">autocomplete :: proc(ui: ^Ui, area: Rect, items: []string, state: ^Autocomplete_State, opts := Autocomplete_Options{}) -&gt; (changed: bool)</div>
+<p>An <a href="#input">input</a> with suggestions. Typing ranks <code>items</code> by <a href="#palette"><code>fuzzy_score</code></a> against the token being typed and opens a list of the matches under the field (or above it, where there is more room), drawn over every other widget like a <a href="#select">select</a>'s options, with the matched characters in <code>theme.match</code>. While the caret is at the end, the rest of the highlighted suggestion is shown after it in <code>theme.muted</code>, a "ghost" of what <kbd>Tab</kbd> would give. Returns <code>true</code> when the text changed, by typing or by accepting. The field is <code>state.input</code>: read it with <code>input_text(&amp;state.input)</code>, and <code>state.input.submitted</code> is set by <kbd>Enter</kbd> while the list is closed. Free it with <code>autocomplete_destroy</code>.</p>
+<p><code>separators</code> makes it complete one token at a time: the text between the separators around the cursor is what is matched and what accepting replaces, in one undo step. <code>" "</code> completes words (commands, tags), <code>"/"</code> a path a directory at a time. When the suggestions depend on what is typed, set <code>source</code>: it is called with the text <i>before</i> the token (the directory so far) and the token after every edit, so the list is right in the frame the key arrives, and what it returns is ranked like <code>items</code>. Return memory that lasts the frame, such as the temp allocator's.</p>
+<p>While open, the list gets the frame's mouse events, so a click on a suggestion never reaches a widget under it, but keys it has no use for, like <kbd>Ctrl</kbd>+<kbd>C</kbd>, are handed on to <code>unhandled</code>. It closes when the field loses focus.</p>
+<img src="widgets/autocomplete.svg" alt="autocomplete">
+<p class="keys">Every key of <a href="#input">input</a>, and: <kbd>↓</kbd> opens the list, on an empty token too. Open: <kbd>↑</kbd> <kbd>↓</kbd> (<kbd>Ctrl</kbd>+<kbd>P</kbd> <kbd>Ctrl</kbd>+<kbd>N</kbd>) <kbd>PgUp</kbd> <kbd>PgDn</kbd> move · <kbd>Tab</kbd> <kbd>Enter</kbd> or a click take the suggestion · <kbd>Esc</kbd> or a click outside closes · the wheel scrolls. Closed, <kbd>Tab</kbd> is left to the app (for <code>focus_order</code>).</p>
+<pre><code>commands := []string{<span class="s">"commit"</span>, <span class="s">"checkout"</span>, <span class="s">"cherry-pick"</span>, <span class="s">"push"</span>, <span class="s">"pull"</span>}
+cmd: hnoss.Autocomplete_State
+<span class="k">defer</span> hnoss.autocomplete_destroy(&amp;cmd)
+...
+hnoss.autocomplete(ui, row, commands, &amp;cmd, {separators = <span class="s">" "</span>})
+<span class="k">if</span> cmd.input.submitted { run(hnoss.input_text(&amp;cmd.input)) }
+
+<span class="c">// paths: list the directory typed so far</span>
+list_dir :: <span class="k">proc</span>(_: rawptr, before, _: string) -&gt; []string { ... }
+hnoss.autocomplete(ui, row, nil, &amp;path, {separators = <span class="s">"/"</span>, source = list_dir})</code></pre>
+<table class="ref">
+<tr><th>Autocomplete_Options</th><th></th></tr>
+<tr><td><code>placeholder</code></td><td>shown, muted, while the field is empty</td></tr>
+<tr><td><code>separators</code></td><td>characters that end a token; <code>""</code> (default) completes the whole text</td></tr>
+<tr><td><code>max_rows</code></td><td>suggestions shown at once (default 8); the rest scroll</td></tr>
+<tr><td><code>width</code></td><td>of the list (default: the field's)</td></tr>
+<tr><td><code>no_ghost</code></td><td>don't preview the highlighted suggestion in the field</td></tr>
+<tr><td><code>source</code>, <code>source_data</code></td><td><code>proc(data: rawptr, before, token: string) -&gt; []string</code>, used instead of <code>items</code></td></tr>
+</table>
+<p>Theme: <code>input</code> and <code>muted</code> for the field and the ghost; <code>modal</code>, <code>border_focused</code>, <code>selected</code>, <code>match</code> for the list. Calling <code>widgets.begin</code> yourself? Call <code>widgets.end(ui)</code> before rendering, or the list isn't drawn.</p>
 </div>
 
 <h2 id="text_area">text_area</h2>

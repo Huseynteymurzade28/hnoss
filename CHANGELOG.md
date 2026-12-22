@@ -3,6 +3,18 @@
 All notable changes to hnoss. Versions are git tags; pin one by checking it
 out in the submodule (`git -C libs/hnoss checkout v0.3.1`).
 
+## Unreleased
+
+### Widgets
+
+- **`autocomplete`**: a text field with suggestions (#96). Typing ranks the
+  candidates by `fuzzy_score` against the word being typed and opens a list
+  under the field; the highlighted one is shown dim after the caret, and
+  Tab or Enter takes it. `separators` completes a token at a time (words,
+  path components), and a `source` proc can supply candidates from what is
+  typed, such as the files of the directory so far. Keys the open list has
+  no use for still reach the app. Example: `w_autocomplete`.
+
 ## v0.3.1 (2026-12-17)
 
 Fixes from a code review of v0.3.0. Nothing is removed or renamed; two
