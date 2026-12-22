@@ -14,6 +14,12 @@ out in the submodule (`git -C libs/hnoss checkout v0.3.1`).
   path components), and a `source` proc can supply candidates from what is
   typed, such as the files of the directory so far. Keys the open list has
   no use for still reach the app. Example: `w_autocomplete`.
+- **`list_virtual` and `table_virtual`**: a list and a table over a row
+  count and a procedure that gives only the rows on screen, so a million
+  rows cost the same per frame as a hundred (#95). Selection, scrolling and
+  sortable headers work as before; sorting the data is the app's, and the
+  list's filter is not offered. `table` now runs on the same code.
+  Example: `w_virtual`; benchmark: `bench/rows`, run by `./build.sh bench`.
 
 ## v0.3.1 (2026-12-17)
 

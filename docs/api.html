@@ -1572,6 +1572,30 @@ matched. <code>state.selected</code> stays an index into <code>items</code>: a s
 query hides moves to the next match. With no matches, Enter does nothing.
 Markup items are matched as written, tags included, and not highlighted.</p>
 </div>
+<div class="sym" id="hnoss.List_Source">
+<h4><a href="#hnoss.List_Source">hnoss.List_Source</a><span>const</span></h4>
+<pre><code>List_Source :: #type <span class="k">proc</span>(data: rawptr, index: int) -&gt; (item: string, hint: string)</code></pre>
+<p>Gives item <code>index</code> (0 ≤ index &lt; count) of a list_virtual, and its hint
+(&quot;&quot; for none; see List_Options.hints). Only the rows on screen are asked
+for, each once a frame; the strings need only last until the frame ends
+(the temp allocator will do).</p>
+</div>
+<div class="sym" id="hnoss.list_virtual">
+<h4><a href="#hnoss.list_virtual">hnoss.list_virtual</a><span>proc</span></h4>
+<pre><code>list_virtual :: <span class="k">proc</span>(ui: ^<a href="#hnoss.Ui">Ui</a>, area: <a href="#hnoss.Rect">Rect</a>, count: int, source: <a href="#hnoss.List_Source">List_Source</a>, data: rawptr, state: ^<a href="#hnoss.List_State">List_State</a>, opts := <a href="#hnoss.List_Options">List_Options</a>{}) -&gt; (changed: bool)</code></pre>
+<p>A list over <code>count</code> items that are never all in memory: <code>source</code> is
+asked for the items on screen only, so a frame costs the same for a
+million items as for a hundred. Keys, mouse, the marker, markup and the
+scrollbar work as in <a href="#hnoss.list"><code>list</code></a>, and <code>state.selected</code> is an item number.
+<code>opts.filter</code> and <code>opts.hints</code> are not used: a filter would have to read
+every item each frame (filter your data and pass the count of what's
+left), and hints come from <code>source</code>.</p>
+<pre><code>line :: proc(data: rawptr, i: int) -&gt; (string, string) {
+	return fmt.tprintf(&quot;line %d&quot;, i + 1), &quot;&quot;
+}
+hnoss.list_virtual(ui, inner, 1_000_000, line, nil, &amp;state, {scrollbar = true})
+</code></pre>
+</div>
 <div class="sym" id="hnoss.list_query">
 <h4><a href="#hnoss.list_query">hnoss.list_query</a><span>proc</span></h4>
 <pre><code>list_query :: <span class="k">proc</span>(state: ^<a href="#hnoss.List_State">List_State</a>) -&gt; string</code></pre>
@@ -2273,6 +2297,31 @@ the order in the state and sets <code>state.sorted</code>: sort the rows with
 table_sort (or your own code) before drawing them.</p>
 <pre><code>if st.sorted { hnoss.table_sort(rows, &amp;st) }
 hnoss.table(ui, inner, cols, rows, &amp;st, {sortable = true})
+</code></pre>
+</div>
+<div class="sym" id="hnoss.Table_Source">
+<h4><a href="#hnoss.Table_Source">hnoss.Table_Source</a><span>const</span></h4>
+<pre><code>Table_Source :: #type <span class="k">proc</span>(data: rawptr, row: int) -&gt; []string</code></pre>
+<p>Gives the cells of row <code>row</code> (0 ≤ row &lt; count) of a table_virtual. Only
+the rows on screen are asked for, each once a frame; the slice and its
+strings need only last until the call returns (the temp allocator will do).</p>
+</div>
+<div class="sym" id="hnoss.table_virtual">
+<h4><a href="#hnoss.table_virtual">hnoss.table_virtual</a><span>proc</span></h4>
+<pre><code>table_virtual :: <span class="k">proc</span>(ui: ^<a href="#hnoss.Ui">Ui</a>, area: <a href="#hnoss.Rect">Rect</a>, columns: []<a href="#hnoss.Column">Column</a>, count: int, source: <a href="#hnoss.Table_Source">Table_Source</a>, data: rawptr, state: ^<a href="#hnoss.Table_State">Table_State</a>, opts := <a href="#hnoss.Table_Options">Table_Options</a>{}) -&gt; (changed: bool)</code></pre>
+<p>A table over <code>count</code> rows that are never all in memory: <code>source</code> is
+asked for the cells of the rows on screen only, so a frame costs the
+same for a million rows as for a hundred. Everything else works as in
+<a href="#hnoss.table"><code>table</code></a>, the selection and the scroll being row numbers. With
+<code>opts.sortable</code> the header keeps the sort in the state and sets
+<code>state.sorted</code> as usual, but sorting is the app's: reorder what <code>source</code>
+returns (an index permutation will do) and clear <code>state.sorted</code>.</p>
+<pre><code>cells :: proc(data: rawptr, row: int) -&gt; []string {
+	out := make([]string, 2, context.temp_allocator)
+	out[0], out[1] = fmt.tprint(row + 1), names[row % len(names)]
+	return out
+}
+hnoss.table_virtual(ui, inner, cols, 1_000_000, cells, nil, &amp;st)
 </code></pre>
 </div>
 <div class="sym" id="hnoss.table_sort">
