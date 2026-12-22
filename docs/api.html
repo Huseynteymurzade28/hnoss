@@ -33,6 +33,7 @@
 	<a href="#hnoss/text">text</a>
 	<a href="#hnoss/widgets">widgets</a>
 	<h4><a href="#widgets">widgets</a></h4>
+	<a href="#widgets/autocomplete">autocomplete</a>
 	<a href="#widgets/bar_chart">bar_chart</a>
 	<a href="#widgets/box">box</a>
 	<a href="#widgets/button">button</a>
@@ -496,6 +497,70 @@ if hnoss.list(ui, inner, names, &amp;list_state) { ... }   // selection changed
 the widget's identity for keyboard focus (hnoss.focus, hnoss.focus_order).
 Events a widget uses are consumed; hnoss.unhandled(ui) gives the rest to
 the app. Colors come from ui.theme.</p>
+<section class="file">
+<h3 id="widgets/autocomplete">autocomplete<a class="src" href="https://github.com/Huseynteymurzade28/hnoss/blob/main/widgets/autocomplete.odin">widgets/autocomplete.odin</a></h3>
+<div class="sym" id="hnoss.Autocomplete_State">
+<h4><a href="#hnoss.Autocomplete_State">hnoss.Autocomplete_State</a><span>type</span></h4>
+<pre><code>Autocomplete_State :: <span class="k">struct</span> {
+	input:    <a href="#hnoss.Input_State">Input_State</a>, <span class="c">// the field: input_text(&amp;state.input), input_set(&amp;state.input, s)</span>
+	open:     bool,        <span class="c">// the suggestions are showing</span>
+	selected: int,         <span class="c">// the highlighted suggestion (a position in the ranked matches)</span>
+	offset:   int,         <span class="c">// first suggestion shown</span>
+}</code></pre>
+</div>
+<div class="sym" id="hnoss.Autocomplete_Source">
+<h4><a href="#hnoss.Autocomplete_Source">hnoss.Autocomplete_Source</a><span>const</span></h4>
+<pre><code>Autocomplete_Source :: #type <span class="k">proc</span>(data: rawptr, before, token: string) -&gt; []string</code></pre>
+<p>Where the suggestions come from when they depend on what is typed (the
+files in a directory, say): called with the text <code>before</code> the token being
+completed (the directory) and the <code>token</code> itself, after every edit, maybe
+more than once a frame. What it returns must last until the frame ends
+(the temp allocator will do); it is ranked by the token like <code>items</code>.</p>
+</div>
+<div class="sym" id="hnoss.Autocomplete_Options">
+<h4><a href="#hnoss.Autocomplete_Options">hnoss.Autocomplete_Options</a><span>type</span></h4>
+<pre><code>Autocomplete_Options :: <span class="k">struct</span> {
+	placeholder: string, <span class="c">// shown (muted) while the field is empty</span>
+	<span class="c">// Characters that end a token: only the token around the cursor is</span>
+	<span class="c">// completed, and accepting replaces just it. &quot;&quot; completes the whole text;</span>
+	<span class="c">// &quot; &quot; a word at a time (commands, tags), &quot;/&quot; a path one directory at a time.</span>
+	separators:  string,
+	max_rows:    int,    <span class="c">// suggestions shown at once (default 8); the rest scroll</span>
+	width:       int,    <span class="c">// of the popup (default: the field's)</span>
+	no_ghost:    bool,   <span class="c">// don't preview the highlighted suggestion in the field</span>
+	source:      <a href="#hnoss.Autocomplete_Source">Autocomplete_Source</a>, <span class="c">// when set, it gives the suggestions instead of `items`</span>
+	source_data: rawptr,
+}</code></pre>
+</div>
+<div class="sym" id="hnoss.autocomplete">
+<h4><a href="#hnoss.autocomplete">hnoss.autocomplete</a><span>proc</span></h4>
+<pre><code>autocomplete :: <span class="k">proc</span>(ui: ^<a href="#hnoss.Ui">Ui</a>, area: <a href="#hnoss.Rect">Rect</a>, items: []string, state: ^<a href="#hnoss.Autocomplete_State">Autocomplete_State</a>, opts := <a href="#hnoss.Autocomplete_Options">Autocomplete_Options</a>{}) -&gt; (changed: bool)</code></pre>
+<p>A text field with suggestions: typing ranks <code>items</code> by fuzzy_score
+against the token being typed and opens a list of the matches under the
+field (or above it, where there is more room), the matched characters in
+theme.match. The highlighted one is previewed after the caret in
+theme.muted (a &quot;ghost&quot;) when the caret is at the end. While it is open
+↑ ↓  Ctrl+P Ctrl+N  PgUp PgDn       move
+Tab Enter, a click                  accept: the token becomes the suggestion
+Esc, a click outside                close it
+and every other key edits the field (see <a href="#hnoss.input"><code>input</code></a>). Keys it doesn't use,
+such as Ctrl+C, are left to the app even while the list is open. While
+closed, ↓ opens it with every suggestion for the token, even an empty
+one; Enter sets state.input.submitted. Returns true when the text
+changed, by typing or by accepting.</p>
+<pre><code>commands := []string{&quot;commit&quot;, &quot;checkout&quot;, &quot;cherry-pick&quot;, &quot;push&quot;, &quot;pull&quot;}
+cmd: hnoss.Autocomplete_State
+defer hnoss.autocomplete_destroy(&amp;cmd)
+...
+hnoss.autocomplete(ui, row, commands, &amp;cmd, {separators = &quot; &quot;})
+if cmd.input.submitted { run(hnoss.input_text(&amp;cmd.input)) }
+</code></pre>
+</div>
+<div class="sym" id="hnoss.autocomplete_destroy">
+<h4><a href="#hnoss.autocomplete_destroy">hnoss.autocomplete_destroy</a><span>proc</span></h4>
+<pre><code>autocomplete_destroy :: <span class="k">proc</span>(state: ^<a href="#hnoss.Autocomplete_State">Autocomplete_State</a>)</code></pre>
+</div>
+</section>
 <section class="file">
 <h3 id="widgets/bar_chart">bar_chart<a class="src" href="https://github.com/Huseynteymurzade28/hnoss/blob/main/widgets/bar_chart.odin">widgets/bar_chart.odin</a></h3>
 <div class="sym" id="hnoss.Bar">

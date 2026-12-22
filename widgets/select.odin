@@ -84,7 +84,7 @@ select :: proc(ui: ^Ui, area: Rect, items: []string, state: ^Select_State, opts 
 
 	if state.open {
 		ui.mem.popup = &state.open
-		ui.overlay = List_Overlay{popup, items, state.highlight, state.offset, opts.markup}
+		ui.overlay = List_Overlay{area = popup, items = items, selected = state.highlight, offset = state.offset, markup = opts.markup}
 	}
 	return state.selected != old
 }

@@ -4217,3 +4217,208 @@ widget_table_no_selection :: proc(t: ^testing.T) {
 		testing.expect(t, !cell_has_style(buffer.get(&hs.buf, 0, y), {fg = .Cyan}))
 	}
 }
+
+@(test)
+widget_autocomplete :: proc(t: ^testing.T) {
+	hs := harness(20, 6)
+	commands := []string{"commit", "checkout", "cherry-pick", "push", "pull"}
+	ac: widgets.Autocomplete_State
+	defer widgets.autocomplete_destroy(&ac)
+	area := widgets.Rect{0, 0, 14, 1}
+	opts := widgets.Autocomplete_Options{separators = " "}
+
+	ui := frame(hs)
+	widgets.focus(ui, &ac)
+	testing.expect(t, !widgets.autocomplete(ui, area, commands, &ac, opts))
+	widgets.end(ui)
+	testing.expect(t, !ac.open)
+
+	// Typing opens the matches under the field and previews the first.
+	ui = frame(hs, ..typed("git ch"))
+	testing.expect(t, widgets.autocomplete(ui, area, commands, &ac, opts))
+	widgets.end(ui)
+	testing.expect(t, ac.open)
+	expect_rows(t, screen_rows(&hs.buf),
+		"git checkout",
+		"╭────────────╮",
+		"│› checkout  │",
+		"│  cherry-pi…│",
+		"╰────────────╯",
+		"")
+	expect_style(t, &hs.buf, style.patch(widgets.DEFAULT_THEME.input, widgets.DEFAULT_THEME.muted), `
+	      ######        
+	                    
+	                    
+	                    
+	                    
+	                    `)
+	testing.expect_value(t, hs.cursor.x, 6)
+
+	// ↓ moves to the next, Tab takes it: only the word is replaced.
+	ui = frame(hs, key(.Down), key(.Tab))
+	testing.expect(t, widgets.autocomplete(ui, area, commands, &ac, opts))
+	widgets.end(ui)
+	testing.expect(t, !ac.open)
+	testing.expect_value(t, widgets.input_text(&ac.input), "git cherry-pick")
+	testing.expect_value(t, len(widgets.unhandled(ui)), 0)
+
+	// One undo step brings the typed word back.
+	ui = frame(hs, ch('z', {.Ctrl}))
+	widgets.autocomplete(ui, area, commands, &ac, opts)
+	widgets.end(ui)
+	testing.expect_value(t, widgets.input_text(&ac.input), "git ch")
+
+	// Closed, Tab and Enter are not the list's: Tab is left to the app,
+	// Enter submits.
+	ui = frame(hs, key(.Esc))
+	widgets.autocomplete(ui, area, commands, &ac, opts)
+	widgets.end(ui)
+	ui = frame(hs, key(.Tab), key(.Enter))
+	widgets.autocomplete(ui, area, commands, &ac, opts)
+	widgets.end(ui)
+	testing.expect(t, !ac.open)
+	testing.expect(t, ac.input.submitted)
+	testing.expect_value(t, len(widgets.unhandled(ui)), 1)
+	testing.expect_value(t, widgets.input_text(&ac.input), "git ch")
+
+	// ↓ opens it on an empty word too, with every command.
+	ui = frame(hs, ch(' '), key(.Down))
+	widgets.autocomplete(ui, area, commands, &ac, opts)
+	widgets.end(ui)
+	testing.expect(t, ac.open)
+	expect_rows(t, screen_rows(&hs.buf),
+		"t ch", // still scrolled from "git cherry-pick"
+		"╭────────────╮",
+		"│› commit   ┃│",
+		"│  checkout ││",
+		"│  cherry-p…││",
+		"╰────────────╯")
+}
+
+@(test)
+widget_autocomplete_popup_takes_the_mouse_and_leaves_keys :: proc(t: ^testing.T) {
+	hs := harness(20, 6)
+	tags := []string{"bug", "build", "docs"}
+	ac: widgets.Autocomplete_State
+	defer widgets.autocomplete_destroy(&ac)
+	area := widgets.Rect{0, 0, 14, 1}
+
+	ui := frame(hs, ch('b'))
+	widgets.focus(ui, &ac)
+	widgets.autocomplete(ui, area, tags, &ac)
+	widgets.end(ui)
+	testing.expect(t, ac.open)
+
+	// While open, keys it doesn't use still reach the app, and widgets
+	// drawn before it see no clicks on its rows.
+	list: widgets.List_State
+	ui = frame(hs, ch('c', {.Ctrl}))
+	widgets.autocomplete(ui, area, tags, &ac)
+	widgets.end(ui)
+	got := widgets.unhandled(ui)
+	testing.expect(t, len(got) == 1 && got[0].(input.Key).char == 'c')
+	testing.expect(t, ac.open)
+
+	// A click on the second row takes it.
+	ui = frame(hs, click(3, 3))
+	widgets.list(ui, {0, 0, 20, 6}, tags, &list)
+	testing.expect(t, widgets.autocomplete(ui, area, tags, &ac))
+	widgets.end(ui)
+	testing.expect_value(t, widgets.input_text(&ac.input), "build")
+	testing.expect_value(t, list.selected, 0)
+	testing.expect(t, !ac.open)
+
+	// A click outside closes it without taking anything.
+	ui = frame(hs, key(.Backspace))
+	widgets.autocomplete(ui, area, tags, &ac)
+	widgets.end(ui)
+	testing.expect(t, ac.open)
+	ui = frame(hs, click(18, 5))
+	testing.expect(t, !widgets.autocomplete(ui, area, tags, &ac))
+	widgets.end(ui)
+	testing.expect(t, !ac.open)
+	testing.expect_value(t, widgets.input_text(&ac.input), "buil")
+
+	// The wheel scrolls it; the selection may scroll out of view.
+	many := []string{"a1", "a2", "a3", "a4", "a5", "a6"}
+	widgets.input_set(&ac.input, "")
+	ui = frame(hs, key(.Down))
+	widgets.autocomplete(ui, area, many, &ac, {max_rows = 3})
+	widgets.end(ui)
+	testing.expect(t, ac.open)
+	ui = frame(hs, wheel(3, 2, true))
+	widgets.autocomplete(ui, area, many, &ac, {max_rows = 3})
+	widgets.end(ui)
+	testing.expect_value(t, ac.offset, 3)
+	testing.expect_value(t, ac.selected, 0)
+	ui = frame(hs, key(.Down))
+	widgets.autocomplete(ui, area, many, &ac, {max_rows = 3})
+	widgets.end(ui)
+	testing.expect_value(t, ac.offset, 1) // ...until it moves
+	ui = frame(hs, key(.Esc))
+	widgets.autocomplete(ui, area, many, &ac, {max_rows = 3})
+	widgets.end(ui)
+
+	// Losing the focus closes it.
+	widgets.input_set(&ac.input, "buil")
+	ui = frame(hs, key(.Down))
+	widgets.autocomplete(ui, area, tags, &ac)
+	widgets.end(ui)
+	testing.expect(t, ac.open)
+	ui = frame(hs)
+	widgets.focus(ui, &list)
+	widgets.autocomplete(ui, area, tags, &ac)
+	widgets.end(ui)
+	testing.expect(t, !ac.open)
+}
+
+@(private = "file")
+Files :: struct {
+	dirs:  map[string][]string,
+	asked: [dynamic]string, // the directories the source was asked about
+}
+
+@(test)
+widget_autocomplete_source_completes_paths :: proc(t: ^testing.T) {
+	hs := harness(30, 6)
+	files: Files
+	files.dirs = make(map[string][]string, context.temp_allocator)
+	files.dirs[""] = {"docs/", "src/", "README.md"}
+	files.dirs["src/"] = {"main.odin", "ui.odin"}
+	files.asked = make([dynamic]string, context.temp_allocator)
+	source :: proc(data: rawptr, before, token: string) -> []string {
+		f := (^Files)(data)
+		append(&f.asked, before)
+		return f.dirs[before]
+	}
+	opts := widgets.Autocomplete_Options{separators = "/", source = source, source_data = &files}
+	ac: widgets.Autocomplete_State
+	defer widgets.autocomplete_destroy(&ac)
+	area := widgets.Rect{0, 0, 20, 1}
+
+	// "s" offers src/, Tab takes it; the next directory is offered as the
+	// slash is accepted, in the same frame.
+	ui := frame(hs, ch('s'))
+	widgets.focus(ui, &ac)
+	widgets.autocomplete(ui, area, nil, &ac, opts)
+	widgets.end(ui)
+	testing.expect(t, ac.open)
+	ui = frame(hs, key(.Tab), ch('u'))
+	widgets.autocomplete(ui, area, nil, &ac, opts)
+	widgets.end(ui)
+	testing.expect_value(t, widgets.input_text(&ac.input), "src/u")
+	expect_rows(t, screen_rows(&hs.buf),
+		"src/ui.odin",
+		"╭──────────────────╮",
+		"│› ui.odin         │",
+		"╰──────────────────╯",
+		"",
+		"")
+	testing.expect(t, slice.contains(files.asked[:], "src/"))
+
+	ui = frame(hs, key(.Enter))
+	widgets.autocomplete(ui, area, nil, &ac, opts)
+	widgets.end(ui)
+	testing.expect_value(t, widgets.input_text(&ac.input), "src/ui.odin")
+	testing.expect(t, !ac.input.submitted) // Enter took the suggestion
+}
