@@ -3,6 +3,7 @@ package tests
 import "base:runtime"
 import "core:fmt"
 import "core:math"
+import "core:math/rand"
 import "core:os"
 import "core:slice"
 import "core:strings"
@@ -4515,4 +4516,194 @@ widget_table_virtual_draws_like_table :: proc(t: ^testing.T) {
 	}
 	testing.expect_value(t, sb.sort, 1) // the header click sorted by City: the app's to do
 	testing.expect(t, sb.sorted)
+}
+
+@(test)
+diff_lines_is_a_minimal_diff :: proc(t: ^testing.T) {
+	// Random small texts over a tiny alphabet, so lines repeat a lot: the
+	// diff must rebuild both texts, and remove and add as few lines as the
+	// longest common subsequence allows.
+	r := rand.create(t.seed)
+	gen := rand.default_random_generator(&r)
+	words := []string{"a", "b", "c", "d"}
+	for _ in 0 ..< 300 {
+		mk :: proc(words: []string, gen: runtime.Random_Generator) -> []string {
+			out := make([]string, rand.int_max(9, gen), context.temp_allocator)
+			for &s in out { s = words[rand.int_max(len(words), gen)] }
+			return out
+		}
+		a, b := mk(words, gen), mk(words, gen)
+		old := strings.join(a, "\n", context.temp_allocator)
+		new := strings.join(b, "\n", context.temp_allocator)
+		lines := widgets.diff_lines(old, new, context.temp_allocator)
+		got_a := make([dynamic]string, context.temp_allocator)
+		got_b := make([dynamic]string, context.temp_allocator)
+		edits := 0
+		for l in lines {
+			if l.kind != .Added { append(&got_a, l.text); testing.expect_value(t, l.old, len(got_a)) }
+			if l.kind != .Removed { append(&got_b, l.text); testing.expect_value(t, l.new, len(got_b)) }
+			if l.kind != .Same { edits += 1 }
+		}
+		testing.expect(t, slice.equal(got_a[:], a), old)
+		testing.expect(t, slice.equal(got_b[:], b), new)
+		// the LCS length, by the usual table
+		lcs := make([][]int, len(a) + 1, context.temp_allocator)
+		for &row in lcs { row = make([]int, len(b) + 1, context.temp_allocator) }
+		for i := len(a) - 1; i >= 0; i -= 1 {
+			for j := len(b) - 1; j >= 0; j -= 1 {
+				lcs[i][j] = lcs[i + 1][j + 1] + 1 if a[i] == b[j] else max(lcs[i + 1][j], lcs[i][j + 1])
+			}
+		}
+		if !testing.expectf(t, edits == len(a) + len(b) - 2 * lcs[0][0], "%q -> %q: %d edits", old, new, edits) {
+			return
+		}
+	}
+}
+
+@(test)
+diff_lines_numbers_and_order :: proc(t: ^testing.T) {
+	lines := widgets.diff_lines("a\nb\nc\n", "a\nB\nc\nd\n", context.temp_allocator)
+	want := []widgets.Diff_Line{{.Same, 1, 1, "a"}, {.Removed, 2, 0, "b"}, {.Added, 0, 2, "B"}, {.Same, 3, 3, "c"}, {.Added, 0, 4, "d"}}
+	testing.expect(t, slice.equal(lines, want), fmt.tprint(lines))
+	added, removed := widgets.diff_stats(lines)
+	testing.expect(t, added == 2 && removed == 1)
+	testing.expect_value(t, len(widgets.diff_lines("", "", context.temp_allocator)), 0)
+	testing.expect_value(t, len(widgets.diff_lines("x\r\n", "x\n", context.temp_allocator)), 1)
+}
+
+@(test)
+diff_parse_reads_git_output :: proc(t: ^testing.T) {
+	patch := `diff --git a/x.txt b/x.txt
+index 1234567..89abcde 100644
+--- a/x.txt
++++ b/x.txt
+@@ -3,3 +3,3 @@ fn
+ three
+--- four
++++ four
+ five
+\ No newline at end of file
+@@ -10 +10,2 @@
+ ten
++eleven
+`
+	lines := widgets.diff_parse(patch, context.temp_allocator)
+	want := []widgets.Diff_Line{
+		{.Header, 0, 0, "diff --git a/x.txt b/x.txt"},
+		{.Header, 0, 0, "index 1234567..89abcde 100644"},
+		{.Header, 0, 0, "--- a/x.txt"},
+		{.Header, 0, 0, "+++ b/x.txt"},
+		{.Hunk, 0, 0, "@@ -3,3 +3,3 @@ fn"},
+		{.Same, 3, 3, "three"},
+		{.Removed, 4, 0, "-- four"}, // a removed line that starts with "--"
+		{.Added, 0, 4, "++ four"},
+		{.Same, 5, 5, "five"},
+		{.Hunk, 0, 0, "@@ -10 +10,2 @@"},
+		{.Same, 10, 10, "ten"},
+		{.Added, 0, 11, "eleven"},
+	}
+	testing.expect_value(t, len(lines), len(want))
+	for w, i in want {
+		if i < len(lines) { testing.expectf(t, lines[i] == w, "line %d: %v, want %v", i, lines[i], w) }
+	}
+}
+
+@(test)
+widget_diff_view_unified_folds_and_marks_words :: proc(t: ^testing.T) {
+	hs := harness(30, 8)
+	old := "one\ntwo\nthree\nfour\nfive\nsix\nlet x = 1\nseven\n"
+	new := "one\ntwo\nthree\nfour\nfive\nsix\nlet y = 1\nseven\neight\n"
+	lines := widgets.diff_lines(old, new, context.temp_allocator)
+	st: widgets.Diff_State
+	ui := frame(hs)
+	widgets.diff_view(ui, ui.area, lines, &st, {context_lines = 1})
+	expect_rows(t, screen_rows(&hs.buf),
+		"      ⋯ 5 unchanged lines",
+		"6 6   six",
+		"7   - let x = 1",
+		"  7 + let y = 1",
+		"8 8   seven",
+		"  9 + eight",
+		"",
+		"")
+	theme := widgets.DEFAULT_THEME
+	expect_style(t, &hs.buf, style.patch(style.patch(theme.text, theme.diff_add), theme.diff_add_word), `
+	                              
+	                              
+	                              
+	          #                   
+	                              
+	                              
+	                              
+	                              `)
+	expect_style(t, &hs.buf, style.patch(theme.text, theme.diff_remove), `
+	                              
+	                              
+	    # #### ####               
+	                              
+	                              
+	                              
+	                              
+	                              `)
+}
+
+@(test)
+widget_diff_view_side_by_side_and_jumps :: proc(t: ^testing.T) {
+	hs := harness(31, 4)
+	old := "a\nb\nc\nd\ne\nf\ng\nh\n"
+	new := "a\nB\nc\nd\ne\nf\ng\nH\nI\n"
+	lines := widgets.diff_lines(old, new, context.temp_allocator)
+	st: widgets.Diff_State
+	ui := frame(hs)
+	widgets.focus(ui, &st)
+	widgets.diff_view(ui, ui.area, lines, &st, {side_by_side = true})
+	expect_rows(t, screen_rows(&hs.buf),
+		"1   a          │1   a",
+		"2 - b          │2 + B",
+		"3   c          │3   c",
+		"4   d          │4   d")
+
+	// n goes to the next change, two rows under the top; N back.
+	ui = frame(hs, ch('n'), ch('n'))
+	widgets.diff_view(ui, ui.area, lines, &st, {side_by_side = true})
+	testing.expect_value(t, st.offset, 5)
+	expect_rows(t, screen_rows(&hs.buf),
+		"6   f          │6   f",
+		"7   g          │7   g",
+		"8 - h          │8 + H",
+		"               │9 + I")
+	ui = frame(hs, ch('N'))
+	widgets.diff_view(ui, ui.area, lines, &st, {side_by_side = true})
+	testing.expect_value(t, st.offset, 0)
+	ui = frame(hs, ch('N'))
+	widgets.diff_view(ui, ui.area, lines, &st, {side_by_side = true})
+	testing.expect_value(t, len(widgets.unhandled(ui)), 1) // no change before: left to the app
+}
+
+@(test)
+diff_lines_past_the_edit_limit_stays_exact_on_unique_lines :: proc(t: ^testing.T) {
+	// More changes than DIFF_MAX_EDITS, spread among equal lines: the
+	// patience fallback still finds them one by one.
+	a, b: strings.Builder
+	strings.builder_init(&a, context.temp_allocator)
+	strings.builder_init(&b, context.temp_allocator)
+	changes := 0
+	for i in 0 ..< 3 * widgets.DIFF_MAX_EDITS {
+		fmt.sbprintf(&a, "line %d\n", i)
+		if i % 2 == 0 {
+			fmt.sbprintf(&b, "changed %d\n", i)
+			changes += 1
+		} else {
+			fmt.sbprintf(&b, "line %d\n", i)
+		}
+	}
+	lines := widgets.diff_lines(strings.to_string(a), strings.to_string(b), context.temp_allocator)
+	added, removed := widgets.diff_stats(lines)
+	testing.expect_value(t, added, changes)
+	testing.expect_value(t, removed, changes)
+	old_n, new_n := 0, 0
+	for l in lines {
+		if l.kind != .Added { old_n += 1; testing.expect_value(t, l.old, old_n) }
+		if l.kind != .Removed { new_n += 1; testing.expect_value(t, l.new, new_n) }
+	}
 }

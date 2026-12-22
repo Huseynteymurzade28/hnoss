@@ -64,6 +64,8 @@ Theme :: struct {
 	code_comment:       Style,
 	diff_add:           Style, // + lines of a diff
 	diff_remove:        Style, // - lines
+	diff_add_word:      Style, // diff_view: the words that changed on a + line
+	diff_remove_word:   Style, // ...and on a - line
 }
 
 DEFAULT_THEME :: Theme {
@@ -115,6 +117,8 @@ DEFAULT_THEME :: Theme {
 	code_comment       = {fg = .Bright_Black, add = {.Italic}},
 	diff_add           = {fg = .Green},
 	diff_remove        = {fg = .Red},
+	diff_add_word      = {fg = .Black, bg = .Green},
+	diff_remove_word   = {fg = .Black, bg = .Red},
 }
 
 // The presets below all fill the frame with their background, so they
@@ -171,6 +175,8 @@ ODLAR_YURDU_THEME :: Theme {
 	code_comment       = {fg = ODLAR_DIM, add = {.Italic}},
 	diff_add           = {fg = style.Rgb{0x95, 0xd5, 0xb2}},
 	diff_remove        = {fg = style.Rgb{0xe6, 0x39, 0x46}},
+	diff_add_word      = {fg = ODLAR_BG, bg = style.Rgb{0x95, 0xd5, 0xb2}},
+	diff_remove_word   = {fg = ODLAR_BG, bg = style.Rgb{0xe6, 0x39, 0x46}},
 }
 
 // "Xəzər", the Caspian: shallow teal on deep blue.
@@ -224,6 +230,8 @@ XEZER_THEME :: Theme {
 	code_comment       = {fg = XEZER_DIM, add = {.Italic}},
 	diff_add           = {fg = style.Rgb{0x80, 0xff, 0xdb}},
 	diff_remove        = {fg = style.Rgb{0xff, 0x6b, 0x6b}},
+	diff_add_word      = {fg = XEZER_BG, bg = style.Rgb{0x80, 0xff, 0xdb}},
+	diff_remove_word   = {fg = XEZER_BG, bg = style.Rgb{0xff, 0x6b, 0x6b}},
 }
 
 // Dark text on near-white, with a blue accent.
@@ -277,6 +285,8 @@ LIGHT_THEME :: Theme {
 	code_comment       = {fg = LIGHT_DIM, add = {.Italic}},
 	diff_add           = {fg = style.Rgb{0x1a, 0x7f, 0x37}},
 	diff_remove        = {fg = style.Rgb{0xcf, 0x22, 0x2e}},
+	diff_add_word      = {fg = LIGHT_TEXT, bg = style.Rgb{0xab, 0xf2, 0xbc}},
+	diff_remove_word   = {fg = LIGHT_TEXT, bg = style.Rgb{0xff, 0xc1, 0xc0}},
 }
 
 // Bright white and yellow on black, from the 16 named colors only, so it
@@ -332,6 +342,8 @@ HIGH_CONTRAST_THEME :: Theme {
 	code_comment       = {fg = .White, add = {.Italic}},
 	diff_add           = {fg = .Bright_Green},
 	diff_remove        = {fg = .Bright_Red},
+	diff_add_word      = {fg = .Black, bg = .Bright_Green},
+	diff_remove_word   = {fg = .Black, bg = .Bright_Red},
 }
 
 @(private) ODLAR_BG     :: style.Rgb{0x14, 0x09, 0x06}

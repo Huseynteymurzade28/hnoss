@@ -20,6 +20,18 @@ out in the submodule (`git -C libs/hnoss checkout v0.3.1`).
   sortable headers work as before; sorting the data is the app's, and the
   list's filter is not offered. `table` now runs on the same code.
   Example: `w_virtual`; benchmark: `bench/rows`, run by `./build.sh bench`.
+- **`diff_view`**: a diff, unified or side by side, with line numbers, a
+  + / - gutter, the changed words inside a changed line marked, unchanged
+  runs folded to `context_lines`, code colors and n / N to jump between
+  changes (#99). Its lines come from `diff_lines` (two texts; Myers, with a
+  patience-style fallback for very different ones) or `diff_parse` (a
+  unified diff such as git's). Example: `w_diff`.
+
+### Theme
+
+- `diff_add_word` and `diff_remove_word`: the changed words in a diff_view,
+  set in every preset. A theme of your own that leaves them out gets no
+  word marking until it sets them.
 
 ## v0.3.1 (2026-12-17)
 

@@ -32,6 +32,7 @@
 	<a href="#split_pane">split_pane</a>
 	<a href="#log_view">log_view</a>
 	<a href="#code_view">code_view</a>
+	<a href="#diff_view">diff_view</a>
 	<a href="#markdown">markdown_view</a>
 	<h4>Selection</h4>
 	<a href="#list">list</a>
@@ -186,6 +187,32 @@ hnoss.code_view(ui, inner, SOURCE, &amp;st, {language = hnoss.LANG_ODIN, scrollb
 lua := hnoss.Language{name = <span class="s">"Lua"</span>, keywords = {<span class="s">"local"</span>, <span class="s">"function"</span>, <span class="s">"end"</span>, <span class="s">"if"</span>, <span class="s">"then"</span>}, line_comment = <span class="s">"--"</span>, quotes = <span class="s">"\"'"</span>}
 hnoss.code_view(ui, inner, script, &amp;st2, {language = &amp;lua})</code></pre>
 <p>Theme: <code>line_number</code>, <code>current_line</code>, <code>code_keyword</code>, <code>code_type</code>, <code>code_string</code>, <code>code_number</code>, <code>code_comment</code>, <code>diff_add</code>, <code>diff_remove</code>, set in every preset.</p>
+</div>
+
+<h2 id="diff_view">diff_view</h2>
+<div class="widget">
+<div class="sig">diff_view :: proc(ui: ^Ui, area: Rect, lines: []Diff_Line, state: ^Diff_State, opts := Diff_Options{})
+diff_lines :: proc(old, new: string, allocator := context.allocator) -&gt; []Diff_Line
+diff_parse :: proc(patch: string, allocator := context.allocator) -&gt; []Diff_Line
+diff_stats :: proc(lines: []Diff_Line) -&gt; (added, removed: int)</div>
+<p>A diff, <b>unified</b> (one column, a change's <code>-</code> lines then its <code>+</code> lines) or <b>side by side</b> (<code>side_by_side</code>: the old text on the left, the new on the right, a change's lines facing each other and blank rows where one side has more). The gutter has the old and new line numbers and a <code>+</code> or <code>-</code> in <code>theme.diff_add</code> / <code>diff_remove</code>. When a changed line faces its old version, the words that differ are marked in <code>theme.diff_add_word</code> / <code>diff_remove_word</code>; lines with less than a third of their words in common are left to their color alone. With <code>context_lines</code>, runs of unchanged lines further than that from a change fold into one <code>⋯ 12 unchanged lines</code> row. With <code>language</code>, the text is highlighted like <a href="#code_view">code_view</a>, line by line, and the gutter's sign and the marked words tell what changed. Long lines are cut, and the view scrolls sideways.</p>
+<p>The lines come from <b>diff_lines</b>, which compares two texts line by line (Myers' algorithm, the fewest lines removed and added; past <code>DIFF_MAX_EDITS</code> it matches the lines found once in each text first, as patience diff does, and stays quick), or from <b>diff_parse</b>, which reads a unified diff such as <code>git diff</code>'s: hunk lines with their numbers from the <code>@@</code> headers, and the lines around them (<code>diff --git</code>, <code>+++ b/x</code>) as headers. A <code>Diff_Line</code> is a <code>kind</code> (<code>.Same</code>, <code>.Added</code>, <code>.Removed</code>, <code>.Hunk</code>, <code>.Header</code>), its <code>old</code> and <code>new</code> numbers (0 for none) and its <code>text</code>, a slice of the texts it came from, so keep them while the lines are used. Work the lines out when the texts change, not every frame. <code>diff_stats</code> counts the added and removed lines, for a title.</p>
+<img src="widgets/diff_view.svg" alt="diff_view side by side">
+<p class="keys">Focused: <kbd>↑</kbd> <kbd>↓</kbd> (<kbd>k</kbd> <kbd>j</kbd>) <kbd>PgUp</kbd> <kbd>PgDn</kbd> <kbd>Home</kbd> <kbd>End</kbd> (<kbd>g</kbd> <kbd>G</kbd>) scroll · <kbd>←</kbd> <kbd>→</kbd> (<kbd>h</kbd> <kbd>l</kbd>) sideways by <code>DIFF_SCROLL_STEP</code> · <kbd>n</kbd> <kbd>N</kbd> the next / previous change, left to the app when there is none · a click focuses it · the wheel scrolls, <kbd>Shift</kbd>+wheel sideways.</p>
+<pre><code>lines := hnoss.diff_lines(old_text, new_text)   <span class="c">// or hnoss.diff_parse(git_output)</span>
+<span class="k">defer</span> delete(lines)
+st: hnoss.Diff_State
+...
+hnoss.diff_view(ui, inner, lines, &amp;st, {side_by_side = <span class="k">true</span>, context_lines = 3, language = hnoss.LANG_ODIN})</code></pre>
+<table class="ref">
+<tr><th>Diff_Options</th><th></th></tr>
+<tr><td><code>side_by_side</code></td><td>old on the left, new on the right</td></tr>
+<tr><td><code>context_lines</code></td><td>unchanged lines kept around a change; the rest fold. <code>nil</code> (default) shows every line</td></tr>
+<tr><td><code>language</code></td><td>code colors, as in code_view</td></tr>
+<tr><td><code>no_line_numbers</code> · <code>no_words</code></td><td>no number columns · no marked words</td></tr>
+<tr><td><code>tab_width</code> · <code>scrollbar</code></td><td>default 4 · when the rows don't fit</td></tr>
+</table>
+<p>Theme: <code>diff_add</code>, <code>diff_remove</code>, <code>diff_add_word</code>, <code>diff_remove_word</code>, <code>line_number</code>, <code>accent</code> (<code>@@</code> lines), <code>title</code> (headers), <code>muted</code> (folds), <code>border</code> (the rule between the sides). Example: <code>./build.sh run w_diff</code>, or <code>w_diff old new</code>, or <code>git diff &gt; x.patch; w_diff x.patch</code>.</p>
 </div>
 
 <h2 id="markdown">markdown_view</h2>

@@ -180,6 +180,16 @@ autocomplete_destroy :: widgets.autocomplete_destroy
 Autocomplete_State :: widgets.Autocomplete_State
 Autocomplete_Options :: widgets.Autocomplete_Options
 Autocomplete_Source :: widgets.Autocomplete_Source
+diff_view :: widgets.diff_view
+diff_lines :: widgets.diff_lines
+diff_parse :: widgets.diff_parse
+diff_stats :: widgets.diff_stats
+Diff_State :: widgets.Diff_State
+Diff_Options :: widgets.Diff_Options
+Diff_Line :: widgets.Diff_Line
+Diff_Kind :: widgets.Diff_Kind
+DIFF_SCROLL_STEP :: widgets.DIFF_SCROLL_STEP
+DIFF_MAX_EDITS :: widgets.DIFF_MAX_EDITS
 palette :: widgets.palette
 palette_open :: widgets.palette_open
 palette_destroy :: widgets.palette_destroy
